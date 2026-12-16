@@ -149,7 +149,7 @@ function Speedometer({ game }: { game: GameHandle<World, GameEvent> }) {
   );
 }
 
-function ApproachBanner({ game }: { game: GameHandle<World, GameEvent> }) {
+function ApproachBanner({ game, touchOn }: { game: GameHandle<World, GameEvent>; touchOn: boolean }) {
   const state = useGameValue(game, w => (w.phase === 'run' && w.noticed ? (w.speed > STATION_SPEED_LIMIT ? 'fast' : 'ok') : 'none'));
   const station = useGameValue(game, w => w.station);
   const STATIONS = LINES[useGameValue(game, w => w.line)].stations;
@@ -157,7 +157,11 @@ function ApproachBanner({ game }: { game: GameHandle<World, GameEvent> }) {
   const next = STATIONS[station + 1];
   return (
     <div className={css.banner} data-fast={state === 'fast' || undefined}>
-      {state === 'fast' ? <>🚦 前方到站 <b>{next.zh}</b>，按 <kbd>↓</kbd> 减速！</> : <>👍 速度刚刚好，准备进站 <b>{next.zh}</b></>}
+      {state === 'fast'
+        ? (touchOn
+          ? <>🚦 前方到站 <b>{next.zh}</b>，按住 <b>🛑 刹车</b> 减速！</>
+          : <>🚦 前方到站 <b>{next.zh}</b>，按 <kbd>↓</kbd> 减速！</>)
+        : <>👍 速度刚刚好，准备进站 <b>{next.zh}</b></>}
     </div>
   );
 }
@@ -178,8 +182,29 @@ function WordPopup({ game, touchVisible }: { game: GameHandle<World, GameEvent>;
   );
 }
 
+function HowToList({ touchOn }: { touchOn: boolean }) {
+  if (touchOn) {
+    return (
+      <ul className={css.howTo}>
+        <li><span className={css.touchTag} data-kind="drive">🚇</span> 按住开车</li>
+        <li><span className={css.touchTag} data-kind="brake">🛑</span> 按住刹车</li>
+        <li><span className={css.touchTag} data-kind="lane">⬅️➡️</span> 点击变道</li>
+        <li><span className={css.touchTag} data-kind="horn">🔊</span> 点击鸣笛</li>
+      </ul>
+    );
+  }
+  return (
+    <ul className={css.howTo}>
+      <li><kbd>↑</kbd> 按住开车</li>
+      <li><kbd>↓</kbd> 刹车减速</li>
+      <li><kbd>←</kbd><kbd>→</kbd> 换轨道</li>
+      <li><kbd>空格</kbd> 鸣笛</li>
+    </ul>
+  );
+}
+
 /** 打开游戏时先选一条线路：线路卡展示颜色、起终点和站数 */
-function LinePicker({ game, onPicked }: { game: GameHandle<World, GameEvent>; onPicked?: () => void }) {
+function LinePicker({ game, touchOn, onPicked }: { game: GameHandle<World, GameEvent>; touchOn: boolean; onPicked?: () => void }) {
   const current = useGameValue(game, w => w.line);
   const pick = (id: LineId) => {
     try { localStorage.setItem('gz-metro-line', id); localStorage.setItem('gz-metro-picked', '1'); } catch { /* 浏览器禁用存储时也能玩 */ }
@@ -213,19 +238,14 @@ function LinePicker({ game, onPicked }: { game: GameHandle<World, GameEvent>; on
             </div>
           </section>
         ))}
-        <ul className={css.howTo}>
-          <li><kbd>↑</kbd> 开车</li>
-          <li><kbd>↓</kbd> 刹车</li>
-          <li><kbd>←</kbd><kbd>→</kbd> 换轨道</li>
-          <li><kbd>空格</kbd> 鸣笛</li>
-        </ul>
+        <HowToList touchOn={touchOn} />
         <p className={css.tips}>⭐ 收集星星　🔤 学英文单词　🚧 躲开路障　🚦 进站前减速　🧩 可开到站任务</p>
       </div>
     </div>
   );
 }
 
-function TitleScreen({ game, onPick }: { game: GameHandle<World, GameEvent>; onPick: () => void }) {
+function TitleScreen({ game, touchOn, onPick }: { game: GameHandle<World, GameEvent>; touchOn: boolean; onPick: () => void }) {
   const line = LINES[useGameValue(game, w => w.line)];
   return (
     <div className={css.overlay}>
@@ -233,12 +253,7 @@ function TitleScreen({ game, onPick }: { game: GameHandle<World, GameEvent>; onP
         <div className={css.titleIcon}>🚇</div>
         <h1>{CITY_NAMES[cityOf(line.id)]}地铁{line.name}<br /><small>小小司机</small></h1>
         <p>从 <b>{line.stations[0].zh}</b> 开到 <b>{line.stations[line.stations.length - 1].zh}</b>，一共 {line.stations.length} 个车站！</p>
-        <ul className={css.howTo}>
-          <li><kbd>↑</kbd> 按住开车</li>
-          <li><kbd>↓</kbd> 刹车减速</li>
-          <li><kbd>←</kbd><kbd>→</kbd> 换轨道</li>
-          <li><kbd>空格</kbd> 鸣笛</li>
-        </ul>
+        <HowToList touchOn={touchOn} />
         <p className={css.tips}>⭐ 收集星星　🔤 收集英文单词卡　🚧 躲开小路障　🚦 进站前要减速</p>
         <p className={css.tips}>🧩 还可以打开「到站任务」：每站玩一个小游戏才能继续（默认关闭）</p>
         <button className={css.bigButton} onClick={() => game.act((w, emit) => startDriving(w, emit))}>开始驾驶 ▶</button>
@@ -532,7 +547,7 @@ export function GameHud({ game }: { game: GameHandle<World, GameEvent> }) {
       {started && phase !== 'done' && (
         <Corner at="bottom">
           <div className={css.bottomStack} data-touch={touchVisible || undefined}>
-          <ApproachBanner game={game} />
+          <ApproachBanner game={game} touchOn={touchOn} />
           <Speedometer game={game} />
           {!touchVisible && (
             <div className={css.hints}>
@@ -560,8 +575,8 @@ export function GameHud({ game }: { game: GameHandle<World, GameEvent> }) {
           </div>
         </div>
       )}
-      {(!started && !picked) || pickerOpen ? <LinePicker game={game} onPicked={() => { setPickerOpen(false); setPicked(true); }} /> : null}
-      {!started && picked && !pickerOpen && <TitleScreen game={game} onPick={() => setPickerOpen(true)} />}
+      {(!started && !picked) || pickerOpen ? <LinePicker game={game} touchOn={touchOn} onPicked={() => { setPickerOpen(false); setPicked(true); }} /> : null}
+      {!started && picked && !pickerOpen && <TitleScreen game={game} touchOn={touchOn} onPick={() => setPickerOpen(true)} />}
       {phase === 'done' && <Results game={game} />}
     </Hud>
   );
