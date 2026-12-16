@@ -1,0 +1,4 @@
+.rows { display: flex; flex-direction: column; gap: 10px; }
+.row { display: grid; grid-template-columns: 64px 1fr 32px; align-items: center; gap: 10px; font-weight: 600; }
+.row input { width: 100%; accent-color: var(--ui-accent); }
+.value { text-align: right; font-variant-numeric: tabular-nums; color: var(--ui-muted); }

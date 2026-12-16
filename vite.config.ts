@@ -1,0 +1,22 @@
+import { fileURLToPath, URL } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { defineConfig } from 'vite';
+
+function normalizeBasePath(raw?: string): string {
+  const trimmed = (raw ?? '/').trim();
+  if (!trimmed || trimmed === '/') return '/';
+  const withLeading = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+}
+
+const basePath = normalizeBasePath(process.env.VITE_BASE_PATH);
+
+export default defineConfig({
+  base: basePath,
+  plugins: [react()],
+  resolve: {
+    alias: {
+      '@kit': fileURLToPath(new URL('./src/kit', import.meta.url)),
+    },
+  },
+});

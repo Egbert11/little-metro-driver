@@ -1,0 +1,13 @@
+{
+  "polyfork": [
+    {
+      "file": "polyfork/city-tram-0d092d.glb",
+      "title": "City Tram",
+      "source": "https://polyfork.dev/asset/city-tram-0d092d",
+      "license": "https://polyfork.dev/licensing",
+      "downloaded": "2026-11-17",
+      "sha256": "2a8ff4ee980693814a86c2ad4063357e9ac4c5cc2f87330249eb379190e9dec4",
+      "use": "广州地铁一号线列车与对面方向列车的车体（换乘成黄白一号线涂装）"
+    }
+  ]
+}
