@@ -9,7 +9,7 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -35,7 +35,7 @@ jobs:
         run: npm run build
 
       - name: Deploy dist to cloud server via SSH
-        timeout-minutes: 8
+        timeout-minutes: 12
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_PORT: ${{ secrets.SERVER_PORT }}
@@ -56,7 +56,6 @@ jobs:
           fi
 
           SSH_PORT="${SERVER_PORT:-22}"
-          REMOTE_ARCHIVE="/tmp/little-metro-driver-dist-${GITHUB_RUN_ID}.tar.gz"
           SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new)
 
           install -m 700 -d ~/.ssh
@@ -65,16 +64,48 @@ jobs:
           ssh-keygen -l -f ~/.ssh/id_deploy
           ssh-keyscan -T 15 -p "$SSH_PORT" -H "$SERVER_HOST" >> ~/.ssh/known_hosts || true
 
-          echo "Packing dist/ archive..."
-          GZIP=-1 tar -czf /tmp/dist.tar.gz -C dist .
-          ls -lh /tmp/dist.tar.gz
+          VOICE_HASH=$(find dist/assets/voice -type f -printf '%f %s\n' | LC_ALL=C sort | sha256sum | awk '{print $1}')
+          REMOTE_HASH=$(ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" "cat '$SERVER_DEPLOY_PATH/.voice-hash' 2>/dev/null || true")
+          echo "Local voice hash:  $VOICE_HASH"
+          echo "Remote voice hash: ${REMOTE_HASH:-<none>}"
 
-          echo "Uploading archive via scp..."
-          scp -P "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" /tmp/dist.tar.gz "$SERVER_USER@$SERVER_HOST:$REMOTE_ARCHIVE"
-          rm -f /tmp/dist.tar.gz
+          echo "Packing app archive (excluding assets/voice)..."
+          tar --exclude='./assets/voice' -czf /tmp/app.tar.gz -C dist .
+          ls -lh /tmp/app.tar.gz
 
-          echo "Extracting archive into $SERVER_DEPLOY_PATH..."
-          ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" \
-            "set -euo pipefail; mkdir -p '$SERVER_DEPLOY_PATH'; find '$SERVER_DEPLOY_PATH' -mindepth 1 -maxdepth 1 -exec rm -rf {} +; tar -xzf '$REMOTE_ARCHIVE' -C '$SERVER_DEPLOY_PATH'; rm -f '$REMOTE_ARCHIVE'"
+          REMOTE_APP="/tmp/lmd-app-${GITHUB_RUN_ID}.tar.gz"
+          echo "Uploading app archive via scp..."
+          scp -P "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" /tmp/app.tar.gz "$SERVER_USER@$SERVER_HOST:$REMOTE_APP"
+          rm -f /tmp/app.tar.gz
+
+          echo "Deploying app files on server..."
+          if [ "$REMOTE_HASH" = "$VOICE_HASH" ]; then
+            ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" \
+              "set -euo pipefail; mkdir -p '$SERVER_DEPLOY_PATH'; find '$SERVER_DEPLOY_PATH' -mindepth 1 -maxdepth 1 ! -name 'assets' ! -name '.voice-hash' -exec rm -rf {} +; if [ -d '$SERVER_DEPLOY_PATH/assets' ]; then find '$SERVER_DEPLOY_PATH/assets' -mindepth 1 -maxdepth 1 ! -name 'voice' -exec rm -rf {} +; fi; tar -xzf '$REMOTE_APP' -C '$SERVER_DEPLOY_PATH'; rm -f '$REMOTE_APP'"
+            echo "Voice assets unchanged on server; skipped re-upload."
+          else
+            echo "Voice assets changed or missing; packing and uploading 5M chunks in parallel..."
+            tar -cf /tmp/voice.tar -C dist assets/voice
+            ls -lh /tmp/voice.tar
+            rm -rf /tmp/voice-parts && mkdir -p /tmp/voice-parts
+            split -b 5M -d -a 3 /tmp/voice.tar /tmp/voice-parts/part.
+            rm -f /tmp/voice.tar
+
+            REMOTE_VOICE_DIR="/tmp/lmd-voice-${GITHUB_RUN_ID}"
+            ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" "mkdir -p '$REMOTE_VOICE_DIR'"
+
+            export SSH_PORT SERVER_USER SERVER_HOST REMOTE_VOICE_DIR
+            printf '%s\n' /tmp/voice-parts/part.* | xargs -n 1 -P 6 -I {} bash -c '
+              set -euo pipefail
+              f="$1"
+              scp -P "$SSH_PORT" -i ~/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new "$f" "$SERVER_USER@$SERVER_HOST:$REMOTE_VOICE_DIR/"
+              echo "Uploaded $(basename "$f")"
+            ' _ {}
+            rm -rf /tmp/voice-parts
+
+            echo "Extracting app and voice archives on server..."
+            ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" \
+              "set -euo pipefail; mkdir -p '$SERVER_DEPLOY_PATH'; find '$SERVER_DEPLOY_PATH' -mindepth 1 -maxdepth 1 -exec rm -rf {} +; tar -xzf '$REMOTE_APP' -C '$SERVER_DEPLOY_PATH'; cat '$REMOTE_VOICE_DIR'/part.* | tar -xf - -C '$SERVER_DEPLOY_PATH'; printf '%s\n' '$VOICE_HASH' > '$SERVER_DEPLOY_PATH/.voice-hash'; rm -rf '$REMOTE_APP' '$REMOTE_VOICE_DIR'"
+          fi
 
           echo "Deployment finished."
