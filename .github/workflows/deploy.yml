@@ -9,7 +9,7 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -35,7 +35,7 @@ jobs:
         run: npm run build
 
       - name: Deploy dist to cloud server via SSH
-        timeout-minutes: 12
+        timeout-minutes: 22
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_PORT: ${{ secrets.SERVER_PORT }}
@@ -56,7 +56,7 @@ jobs:
           fi
 
           SSH_PORT="${SERVER_PORT:-22}"
-          SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new)
+          SSH_OPTS=(-o BatchMode=yes -o Compression=no -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new)
 
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SERVER_SSH_KEY" | tr -d '\r' | sed '1s/^\xEF\xBB\xBF//' > ~/.ssh/id_deploy
@@ -84,28 +84,39 @@ jobs:
               "set -euo pipefail; mkdir -p '$SERVER_DEPLOY_PATH'; find '$SERVER_DEPLOY_PATH' -mindepth 1 -maxdepth 1 ! -name 'assets' ! -name '.voice-hash' -exec rm -rf {} +; if [ -d '$SERVER_DEPLOY_PATH/assets' ]; then find '$SERVER_DEPLOY_PATH/assets' -mindepth 1 -maxdepth 1 ! -name 'voice' -exec rm -rf {} +; fi; tar -xzf '$REMOTE_APP' -C '$SERVER_DEPLOY_PATH'; rm -f '$REMOTE_APP'"
             echo "Voice assets unchanged on server; skipped re-upload."
           else
-            echo "Voice assets changed or missing; packing and uploading 5M chunks in parallel..."
+            echo "Voice assets changed or missing; packing and uploading 5M chunks..."
             tar -cf /tmp/voice.tar -C dist assets/voice
             ls -lh /tmp/voice.tar
             rm -rf /tmp/voice-parts && mkdir -p /tmp/voice-parts
             split -b 5M -d -a 3 /tmp/voice.tar /tmp/voice-parts/part.
             rm -f /tmp/voice.tar
 
-            REMOTE_VOICE_DIR="/tmp/lmd-voice-${GITHUB_RUN_ID}"
+            REMOTE_VOICE_DIR="/tmp/lmd-voice-stage/${VOICE_HASH}"
+            ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" \
+              "rm -rf /tmp/lmd-voice-[0-9]* /tmp/lmd-app-* && ls >/dev/null; mkdir -p '$REMOTE_VOICE_DIR'" || true
             ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" "mkdir -p '$REMOTE_VOICE_DIR'"
 
             export SSH_PORT SERVER_USER SERVER_HOST REMOTE_VOICE_DIR
-            printf '%s\n' /tmp/voice-parts/part.* | xargs -n 1 -P 6 -I {} bash -c '
+            printf '%s\n' /tmp/voice-parts/part.* | xargs -n 1 -P 4 -I {} bash -c '
               set -euo pipefail
               f="$1"
-              scp -P "$SSH_PORT" -i ~/.ssh/id_deploy -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new "$f" "$SERVER_USER@$SERVER_HOST:$REMOTE_VOICE_DIR/"
-              echo "Uploaded $(basename "$f")"
+              name=$(basename "$f")
+              size=$(stat -c%s "$f")
+              opts=(-o BatchMode=yes -o Compression=no -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=accept-new)
+              remote_size=$(ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${opts[@]}" "$SERVER_USER@$SERVER_HOST" "stat -c%s \"$REMOTE_VOICE_DIR/$name\" 2>/dev/null || echo 0")
+              if [ "$remote_size" = "$size" ]; then
+                echo "Cached $name ($size bytes)"
+              else
+                scp -P "$SSH_PORT" -i ~/.ssh/id_deploy "${opts[@]}" "$f" "$SERVER_USER@$SERVER_HOST:$REMOTE_VOICE_DIR/${name}.tmp"
+                ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${opts[@]}" "$SERVER_USER@$SERVER_HOST" "mv \"$REMOTE_VOICE_DIR/${name}.tmp\" \"$REMOTE_VOICE_DIR/$name\""
+                echo "Uploaded $name ($size bytes)"
+              fi
             ' _ {}
             rm -rf /tmp/voice-parts
 
             echo "Extracting app and voice archives on server..."
             ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" \
-              "set -euo pipefail; mkdir -p '$SERVER_DEPLOY_PATH'; find '$SERVER_DEPLOY_PATH' -mindepth 1 -maxdepth 1 -exec rm -rf {} +; tar -xzf '$REMOTE_APP' -C '$SERVER_DEPLOY_PATH'; cat '$REMOTE_VOICE_DIR'/part.* | tar -xf - -C '$SERVER_DEPLOY_PATH'; printf '%s\n' '$VOICE_HASH' > '$SERVER_DEPLOY_PATH/.voice-hash'; rm -rf '$REMOTE_APP' '$REMOTE_VOICE_DIR'"
+              "set -euo pipefail; mkdir -p '$SERVER_DEPLOY_PATH'; find '$SERVER_DEPLOY_PATH' -mindepth 1 -maxdepth 1 -exec rm -rf {} +; tar -xzf '$REMOTE_APP' -C '$SERVER_DEPLOY_PATH'; cat '$REMOTE_VOICE_DIR'/part.* | tar -xf - -C '$SERVER_DEPLOY_PATH'; printf '%s\n' '$VOICE_HASH' > '$SERVER_DEPLOY_PATH/.voice-hash'; rm -rf '$REMOTE_APP' /tmp/lmd-voice-stage"
           fi
 
           echo "Deployment finished."
