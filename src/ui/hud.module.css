@@ -62,7 +62,7 @@ kbd {
 .wordZh { font-size: 19px; font-weight: 700; color: #6a7583; }
 @keyframes wordIn { 0% { transform: scale(0.3); opacity: 0; } 10% { transform: scale(1.1); opacity: 1; } 16% { transform: scale(1); } 85% { opacity: 1; } 100% { transform: translateY(-30px); opacity: 0; } }
 
-.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 28, 40, 0.45); }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 28, 40, 0.45); z-index: 50; }
 .titleBox {
   width: min(560px, 92vw); padding: 26px 30px; border-radius: 30px; background: #fffaf0; color: #26303d; text-align: center;
   border: 8px solid #f3c623; box-shadow: 0 14px 40px #0006;
@@ -104,7 +104,7 @@ kbd {
 .speaking { color: #f3c623; animation: blink 0.5s infinite alternate; }
 
 /* ── 到站小游戏 ── */
-.mgBack { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 28, 40, 0.25); }
+.mgBack { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 28, 40, 0.25); z-index: 50; }
 .mgPanel {
   width: min(560px, 94vw); max-height: 92vh; overflow-y: auto; padding: 14px 18px 18px; border-radius: 26px;
   background: #fffaf0; border: 8px solid #7bbf9a; box-shadow: 0 14px 40px #0007; text-align: center; color: #26303d;
@@ -204,7 +204,25 @@ kbd {
 .pickHook { margin: 0 0 8px; font-size: 17px; font-weight: 800; color: #e2574c; letter-spacing: .5px; }
 
 /* ── 触屏驾驶按键 ── */
+.topRightBox {
+  position: absolute; top: 0; right: 0;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 14px;
+  pointer-events: none;
+}
+.topRightBox > * { pointer-events: auto; }
 .topRightRow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.desktopActions { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.mobileQuick { display: none; }
+.mobileMenu { display: none; }
+.mobileChip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  min-width: 36px; height: 36px; padding: 4px 10px; border: 0; border-radius: 18px;
+  background: rgba(255, 250, 240, 0.92); color: #26303d; font-family: inherit;
+  font-size: 13px; font-weight: 800; cursor: pointer; touch-action: manipulation;
+  box-shadow: 0 2px 0 #b8c0cc; white-space: nowrap;
+}
+.mobileChip span { max-width: 68px; overflow: hidden; text-overflow: ellipsis; }
+.mobileChip[data-open] { background: #f3c623; color: #26303d; box-shadow: 0 2px 0 #a8891c; }
 
 .touchLayer {
   position: absolute; inset: 0; pointer-events: none !important; z-index: 25;
@@ -259,9 +277,10 @@ kbd {
 .touchDrive[data-active] { box-shadow: 0 2px 0 #2b7a3d, 0 4px 10px #0004; }
 
 @media (max-width: 900px) {
-  .speedo { width: min(230px, 38vw); padding: 6px 12px 8px; }
-  .speedNum { font-size: 30px; }
-  .banner { font-size: 16px; padding: 8px 14px; }
+  .speedo { width: min(210px, 46vw); padding: 6px 12px 8px; }
+  .speedNum { font-size: 28px; }
+  .banner { font-size: 15px; padding: 7px 12px; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bottomStack[data-touch] { margin-bottom: 92px; }
   .nextCard, .stationCard { margin-top: 56px; min-width: 170px; padding: 8px 12px; }
   .nextCard b { font-size: 24px; }
   .lang b { font-size: 20px; }
@@ -273,4 +292,89 @@ kbd {
   .touchHorn { min-width: 60px; height: 60px; }
   .touchDrive { min-width: 78px; height: 76px; }
   .wordPop[data-touch] { bottom: 106px; width: 160px; }
+}
+
+@media (max-width: 768px) {
+  .topRightBox {
+    top: max(8px, env(safe-area-inset-top, 8px));
+    left: max(8px, env(safe-area-inset-left, 8px));
+    right: max(8px, env(safe-area-inset-right, 8px));
+    padding: 0; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; z-index: 30;
+  }
+  .topRightRow { gap: 5px; flex-wrap: nowrap; justify-content: flex-start; }
+  .counter { padding: 4px 9px; font-size: 14px; white-space: nowrap; }
+  .desktopActions { display: none; }
+  .mobileQuick { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .mobileMenu {
+    position: absolute; top: 44px; right: 0;
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+    padding: 10px; border-radius: 18px; background: rgba(31, 42, 58, 0.94);
+    box-shadow: 0 8px 24px #0006; min-width: 172px; z-index: 40;
+  }
+  .lineMap {
+    top: calc(max(8px, env(safe-area-inset-top, 8px)) + 44px);
+    width: calc(100vw - 24px);
+  }
+  .track { margin: 8px 8px 4px; height: 8px; }
+  .dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-width: 2px; }
+  .dot[data-next] { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+  .dot span { display: none; }
+  .trainMark { top: -12px; margin-left: -11px; font-size: 20px; }
+  .nextCard, .stationCard {
+    margin-top: 62px; min-width: 0; max-width: min(240px, 64vw);
+    padding: 8px 12px; border-left-width: 6px; border-radius: 14px;
+  }
+  .nextCard b { font-size: 22px; }
+  .nextCard span { font-size: 13px; }
+  .lang { gap: 6px; padding: 2px 6px; }
+  .lang i { width: 42px; font-size: 11px; }
+  .lang b { font-size: 17px; }
+  .lang .en { font-size: 15px; }
+  .go, .closing { margin-top: 6px; padding: 6px 10px; font-size: 14px; animation: none; }
+  .toast { top: 26%; max-width: 88vw; white-space: normal; text-align: center; font-size: 16px; padding: 8px 14px; }
+}
+
+@media (max-width: 640px) {
+  .titleBox { padding: 18px 16px; border-width: 6px; border-radius: 22px; }
+  .titleBox h1 { font-size: 24px; }
+  .titleBox h1 small { font-size: 17px; }
+  .titleIcon { font-size: 48px; }
+  .howTo { font-size: 15px; gap: 6px; }
+  .bigButton { padding: 12px 28px; font-size: 21px; }
+  .pickBox { padding: 16px 14px; border-width: 6px; border-radius: 22px; }
+  .pickBox h1 { font-size: 24px; }
+  .pickBox h1 small { font-size: 16px; }
+  .pickTip, .pickHook { font-size: 14px; }
+  .pickGrid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+  .pickCard { padding: 10px 12px; border-width: 4px; border-radius: 16px; }
+  .pickCard b { font-size: 20px; }
+  .mgPanel { padding: 12px 12px 16px; border-width: 6px; }
+  .mgHead b { font-size: 22px; }
+  .mgTip { font-size: 17px; }
+  .mgMemory { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 300px; gap: 8px; margin-inline: auto; }
+  .mgCard { height: 88px; font-size: 42px; }
+  .mgSeq { gap: 5px; font-size: 28px; }
+  .mgSeq span { width: 44px; height: 44px; border-radius: 10px; }
+  .mgPieceBoard { grid-template-columns: repeat(3, 82px); }
+  .mgPieceBoard img, .mgPieceHole { width: 82px; height: 82px; }
+  .mgDiffRow { flex-direction: column; align-items: center; }
+}
+
+@media (max-width: 480px) {
+  .touchLeft { left: max(8px, env(safe-area-inset-left, 8px)); bottom: max(10px, env(safe-area-inset-bottom, 10px)); gap: 6px; }
+  .touchRight { right: max(8px, env(safe-area-inset-right, 8px)); bottom: max(10px, env(safe-area-inset-bottom, 10px)); gap: 6px; }
+  .touchBtn { min-width: 58px; height: 58px; border-radius: 18px; padding: 4px 6px; border-width: 2.5px; }
+  .touchBtn span { font-size: 22px; }
+  .touchBtn small { font-size: 11px; }
+  .touchHorn { min-width: 48px; height: 48px; }
+  .touchHorn span { font-size: 18px; }
+  .touchHorn small { font-size: 10px; }
+  .touchDrive { min-width: 66px; height: 64px; border-radius: 20px; }
+  .bottomStack[data-touch] { margin-bottom: 76px; }
+  .speedo { min-width: 140px; max-width: 186px; padding: 4px 10px 6px; border-radius: 14px; }
+  .speedNum { font-size: 24px; }
+  .wordPop[data-touch] { bottom: 84px; left: 10px; width: 134px; padding: 8px; border-width: 4px; }
+  .wordEmoji { font-size: 42px; }
+  .wordLetter, .wordEn { font-size: 20px; }
+  .wordZh { font-size: 15px; }
 }

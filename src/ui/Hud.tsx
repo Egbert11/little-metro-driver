@@ -93,7 +93,7 @@ function RouteMap({ game }: { game: GameHandle<World, GameEvent> }) {
   );
 }
 
-function StationCard({ game }: { game: GameHandle<World, GameEvent> }) {
+function StationCard({ game, touchOn }: { game: GameHandle<World, GameEvent>; touchOn: boolean }) {
   const phase = useGameValue(game, w => w.phase);
   const station = useGameValue(game, w => w.station);
   const ready = useGameValue(game, w => canDepart(w));
@@ -111,7 +111,7 @@ function StationCard({ game }: { game: GameHandle<World, GameEvent> }) {
         <div className={css.lang} data-on={lang === 'c' || undefined}><i>粤语</i><b>{s.hk}站</b></div>
         <div className={css.lang} data-on={lang === 'e' || undefined}><i>English</i><b className={css.en}>{s.en}</b></div>
         <Transfers lines={s.transfer} lineId={line.id} />
-        {ready && <div className={css.go}>按 <kbd>↑</kbd> 关门出发！</div>}
+        {ready && <div className={css.go}>{touchOn ? '按住 🚇 出发！' : <>按 <kbd>↑</kbd> 关门出发！</>}</div>}
         {needTask && !ready && phase === 'dwell' && <div className={css.closing}>🧩 先完成到站任务</div>}
         {phase === 'closing' && <div className={css.closing}>🚪 车门正在关闭…</div>}
       </div>
@@ -454,6 +454,7 @@ export function GameHud({ game }: { game: GameHandle<World, GameEvent> }) {
   const [toast, setToast] = useState<{ text: string; key: number } | null>(null);
   const [askReset, setAskReset] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [touchOn, setTouchOn] = useState(detectTouchDefault);
   const [picked, setPicked] = useState(() => { try { return localStorage.getItem('gz-metro-picked') === '1'; } catch { return false; } });
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 2200); return () => clearTimeout(t); }, [toast]);
@@ -481,29 +482,56 @@ export function GameHud({ game }: { game: GameHandle<World, GameEvent> }) {
     <Hud>
       {toast && <div key={toast.key} className={css.toast}>{toast.text}</div>}
       {started && <LineMap game={game} />}
-      <Corner at="top-left">{started && phase !== 'done' && <StationCard game={game} />}</Corner>
-      <Corner at="top-right">
+      <Corner at="top-left">{started && phase !== 'done' && <StationCard game={game} touchOn={touchOn} />}</Corner>
+      <div className={css.topRightBox}>
         <div className={css.topRightRow}>
           <SoundButton audio={game.engine.audio} />
           <div className={css.counter} key={pulse} data-pulse={pulse > 0 || undefined}>⭐ {stars}</div>
           <div className={css.counter}>🔤 {words}/{WORDS.length}</div>
         </div>
         {started && (
-          <button className={css.taskButton} data-off={!minigameOn || undefined}
-            onClick={() => game.act(w => setMinigame(w, !w.minigameOn))}>🧩 到站任务：{minigameOn ? '开' : '关'}</button>
+          <div className={css.mobileQuick}>
+            <button className={css.mobileChip} onClick={() => { setToolsOpen(false); setPickerOpen(true); }} aria-label={`切换线路（当前 ${LINES[lineId].name}）`}>
+              🚇 <span>{LINES[lineId].name}</span>
+            </button>
+            <button className={css.mobileChip} onClick={() => game.act((w, emit) => nextView(w, emit))} aria-label={`切换视角（当前 ${VIEW_NAMES[view]}）`} title={VIEW_NAMES[view]}>
+              🎥
+            </button>
+            <button className={css.mobileChip} data-open={toolsOpen || undefined} onClick={() => setToolsOpen(v => !v)} aria-expanded={toolsOpen} aria-label="更多设置">
+              ⚙️
+            </button>
+          </div>
         )}
-        {started && <button className={css.viewButton} onClick={() => game.act((w, emit) => nextView(w, emit))}>🎥 {VIEW_NAMES[view]}</button>}
-        {started && (
-          <button className={css.taskButton} data-off={!touchOn || undefined}
-            onClick={toggleTouch}>🎮 触屏键：{touchOn ? '开' : '关'}</button>
+        {started && toolsOpen && !pickerOpen && !askReset && needTask < 0 && (
+          <div className={css.mobileMenu} role="menu">
+            <button className={css.viewButton} onClick={() => { game.act((w, emit) => nextView(w, emit)); }}>🎥 {VIEW_NAMES[view]}</button>
+            <button className={css.taskButton} data-off={!minigameOn || undefined}
+              onClick={() => game.act(w => setMinigame(w, !w.minigameOn))}>🧩 到站任务：{minigameOn ? '开' : '关'}</button>
+            <button className={css.taskButton} data-off={!touchOn || undefined}
+              onClick={toggleTouch}>🎮 触屏键：{touchOn ? '开' : '关'}</button>
+            {phase !== 'done' && (
+              <button className={css.taskButton} data-off onClick={() => { setToolsOpen(false); setAskReset(true); }}>🔁 从起点重开</button>
+            )}
+          </div>
         )}
-        {started && <button className={css.taskButton} data-off onClick={() => setPickerOpen(true)}>🚇 {LINES[lineId].name}</button>}
-        {started && phase !== 'done' && <button className={css.taskButton} data-off onClick={() => setAskReset(true)}>🔁 从起点重开</button>}
-        {started && <RouteMap game={game} />}
-      </Corner>
+        <div className={css.desktopActions}>
+          {started && (
+            <button className={css.taskButton} data-off={!minigameOn || undefined}
+              onClick={() => game.act(w => setMinigame(w, !w.minigameOn))}>🧩 到站任务：{minigameOn ? '开' : '关'}</button>
+          )}
+          {started && <button className={css.viewButton} onClick={() => game.act((w, emit) => nextView(w, emit))}>🎥 {VIEW_NAMES[view]}</button>}
+          {started && (
+            <button className={css.taskButton} data-off={!touchOn || undefined}
+              onClick={toggleTouch}>🎮 触屏键：{touchOn ? '开' : '关'}</button>
+          )}
+          {started && <button className={css.taskButton} data-off onClick={() => setPickerOpen(true)}>🚇 {LINES[lineId].name}</button>}
+          {started && phase !== 'done' && <button className={css.taskButton} data-off onClick={() => setAskReset(true)}>🔁 从起点重开</button>}
+          {started && <RouteMap game={game} />}
+        </div>
+      </div>
       {started && phase !== 'done' && (
         <Corner at="bottom">
-          <div className={css.bottomStack}>
+          <div className={css.bottomStack} data-touch={touchVisible || undefined}>
           <ApproachBanner game={game} />
           <Speedometer game={game} />
           {!touchVisible && (
