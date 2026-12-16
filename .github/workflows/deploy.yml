@@ -93,8 +93,7 @@ jobs:
 
             REMOTE_VOICE_DIR="/tmp/lmd-voice-stage/${VOICE_HASH}"
             ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" \
-              "rm -rf /tmp/lmd-voice-[0-9]* /tmp/lmd-app-* && ls >/dev/null; mkdir -p '$REMOTE_VOICE_DIR'" || true
-            ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" "mkdir -p '$REMOTE_VOICE_DIR'"
+              "rm -rf /tmp/lmd-voice-[0-9]* && mkdir -p '$REMOTE_VOICE_DIR'"
 
             export SSH_PORT SERVER_USER SERVER_HOST REMOTE_VOICE_DIR
             printf '%s\n' /tmp/voice-parts/part.* | xargs -n 1 -P 4 -I {} bash -c '
