@@ -9,6 +9,13 @@ const state: State = { lang: null, serial: 0, kind: null };
 const listeners = new Set<() => void>();
 const notify = () => { for (const listener of listeners) listener(); };
 
+// Subway announcements are deliberately slower and flatter than conversational TTS.
+const SPEECH_STYLE: Record<Lang, { rate: number; pitch: number; gapMs: number }> = {
+  m: { rate: 0.9, pitch: 1, gapMs: 360 },
+  c: { rate: 0.88, pitch: 1, gapMs: 360 },
+  e: { rate: 0.8, pitch: 0.95, gapMs: 520 },
+};
+
 /** 界面读取当前正在播报的语种（高亮字幕用） */
 export const announcerState = () => state;
 export function subscribeAnnouncer(listener: () => void): () => void { listeners.add(listener); return () => listeners.delete(listener); }
@@ -101,15 +108,21 @@ export function createAnnouncer(audio: GameAudio) {
         const item = langs[index];
         const utterance = new SpeechSynthesisUtterance(item.text);
         utterance.lang = item.code;
-        utterance.rate = 0.95;
-        utterance.pitch = 1.05;
+        const style = SPEECH_STYLE[item.lang];
+        utterance.rate = style.rate;
+        utterance.pitch = style.pitch;
         try {
           const voices = speechSynthesis.getVoices?.() ?? [];
           const match = voices.find(v => v.lang === item.code) ?? voices.find(v => v.lang?.startsWith(item.code.slice(0, 2)));
           if (match) utterance.voice = match;
         } catch { /* 没有语音列表时用默认声音 */ }
         let advanced = false;
-        const go = () => { if (!advanced) { advanced = true; step(index + 1); } };
+        const go = () => {
+          if (advanced) return;
+          advanced = true;
+          if (timer) clearTimeout(timer);
+          timer = setTimeout(() => step(index + 1), style.gapMs);
+        };
         utterance.onend = go;
         utterance.onerror = go;
         setLang(item.lang);
