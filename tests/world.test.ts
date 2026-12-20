@@ -247,9 +247,14 @@ test('在站内打开小游戏，要补做任务；关掉就放行', () => {
 
 test('深圳 17 条线路都接进了线路表，站序与城市分组正确', async () => {
   const { LINES, LINE_IDS, linesOfCity, cityOf, transferColor } = await import('../src/logic/lines');
-  assert.equal(LINE_IDS.length, 35);
+  assert.equal(LINE_IDS.length, 86);
   assert.equal(linesOfCity('gz').length, 18);
   assert.equal(linesOfCity('sz').length, 17);
+  assert.equal(linesOfCity('bj').length, 27);
+  assert.equal(linesOfCity('sh').length, 24);
+  for (const id of [...linesOfCity('bj'), ...linesOfCity('sh')]) {
+    assert.ok(LINES[id].stations.length >= 2, `${id} should include an ordered station route`);
+  }
 
   const sz1 = LINES.sz1;
   assert.equal(cityOf('sz1'), 'sz');
