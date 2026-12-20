@@ -1,6 +1,7 @@
 /** 广州地铁各线路的数据：站点、走向、站台风格、列车涂装。纯数据，不依赖画面。 */
 import { EXTRA } from './linesExtra';
 import { SHENZHEN } from './linesShenzhen';
+import { CITY_ROUTES } from './cityRoutes';
 
 export type Station = {
   /** 简体站名（普通话播报与站牌） */
@@ -39,10 +40,11 @@ export type LineId =
   | 'line1' | 'line2' | 'line3' | 'line4' | 'line5' | 'line6' | 'line7' | 'line8' | 'line9'
   | 'line10' | 'line11' | 'line12' | 'line13' | 'line14' | 'line18' | 'line21' | 'line22' | 'apm'
   | 'sz1' | 'sz2' | 'sz3' | 'sz4' | 'sz5' | 'sz6' | 'sz6b' | 'sz7' | 'sz8' | 'sz9'
-  | 'sz10' | 'sz11' | 'sz12' | 'sz13' | 'sz14' | 'sz16' | 'sz20';
+  | 'sz10' | 'sz11' | 'sz12' | 'sz13' | 'sz14' | 'sz16' | 'sz20'
+  | `bj-line-${number}` | `sh-line-${number}`;
 
 /** 线路归属城市，选线页按城市分组 */
-export type City = 'gz' | 'sz';
+export type City = 'gz' | 'sz' | 'bj' | 'sh';
 
 export type LineDef = {
   id: LineId;
@@ -193,14 +195,16 @@ export const LINE_IDS: LineId[] = [
   'line1', 'line2', 'line3', 'line4', 'line5', 'line6', 'line7', 'line8', 'line9', 'line10', 'line11', 'line12',
   'line13', 'line14', 'line18', 'line21', 'line22', 'apm',
   'sz1', 'sz2', 'sz3', 'sz4', 'sz5', 'sz6', 'sz6b', 'sz7', 'sz8', 'sz9', 'sz10', 'sz11', 'sz12', 'sz13', 'sz14', 'sz16', 'sz20',
+  ...CITY_ROUTES.map(line => line.id),
 ];
 const EXTRA_MAP = Object.fromEntries(EXTRA.map(line => [line.id, line])) as Record<string, LineDef>;
 const SZ_MAP = Object.fromEntries(SHENZHEN.map(line => [line.id, line])) as Record<string, LineDef>;
-export const LINES: Record<LineId, LineDef> = { ...BASE_LINES, ...EXTRA_MAP, ...SZ_MAP } as Record<LineId, LineDef>;
+const CITY_MAP = Object.fromEntries(CITY_ROUTES.map(line => [line.id, line])) as Record<string, LineDef>;
+export const LINES: Record<LineId, LineDef> = { ...BASE_LINES, ...EXTRA_MAP, ...SZ_MAP, ...CITY_MAP } as Record<LineId, LineDef>;
 
 /** 线路所属城市（老数据默认广州） */
-export const cityOf = (id: LineId): City => (LINES[id]?.city === 'sz' ? 'sz' : 'gz');
-export const CITY_NAMES: Record<City, string> = { gz: '广州', sz: '深圳' };
+export const cityOf = (id: LineId): City => LINES[id]?.city ?? 'gz';
+export const CITY_NAMES: Record<City, string> = { gz: '广州', sz: '深圳', bj: '北京', sh: '上海' };
 export const linesOfCity = (city: City): LineId[] => LINE_IDS.filter(id => cityOf(id) === city);
 
 export const isLineId = (value: string): value is LineId => (LINE_IDS as string[]).includes(value);
@@ -223,7 +227,9 @@ export const LINE_COLORS_SZ: Record<number, string> = {
 
 /** 换乘徽标颜色：同号线路在广深两市颜色不同 */
 export const transferColor = (id: LineId, n: number): string =>
-  (cityOf(id) === 'sz' ? LINE_COLORS_SZ[n] : LINE_COLORS[n]) ?? '#888';
+  (cityOf(id) === 'sz' ? LINE_COLORS_SZ[n] : LINE_COLORS[n])
+  ?? LINE_IDS.map(line => LINES[line]).find(line => cityOf(line.id) === cityOf(id) && Number(line.badge) === n)?.color
+  ?? '#888';
 
 /** 全部线路的站数合计，选线页文案用 */
 export const TOTAL_STATIONS = LINE_IDS.reduce((sum, id) => sum + LINES[id].stations.length, 0);

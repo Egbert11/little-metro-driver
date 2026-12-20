@@ -219,7 +219,7 @@ function LinePicker({ game, touchOn, onPicked }: { game: GameHandle<World, GameE
         <p className={css.pickHook}>{LINE_IDS.length} 条线路 · {TOTAL_STATIONS} 个车站 · 每站普通话 / 粤语 / 英文播报</p>
         <p className={css.pickHook}>一路闯关：收集星星和英文单词，到站还要过任务（记忆翻牌 / 找规律 / 数一数 / 拼拼图 / 找茬 / 加减法 / 认汉字），答对才能继续开！</p>
         <p className={css.pickTip}>选一条线路，从起点站一路闯到终点站：进站要减速、开门先叮咚，到站完成任务才能出发，终点按收集和表现发金牌、银牌、铜牌～</p>
-        {(['gz', 'sz'] as City[]).map(city => (
+        {(['gz', 'sz', 'bj', 'sh'] as City[]).map(city => (
           <section key={city} className={css.pickGroup}>
             <h2>{CITY_NAMES[city]}地铁 · {linesOfCity(city).length} 条线路</h2>
             <div className={css.pickGrid}>
