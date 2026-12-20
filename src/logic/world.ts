@@ -25,7 +25,6 @@ export const DWELL_MIN = 7;
 export const CLOSE_TIME = 2.2;
 /** 到达终点后多久显示成绩（秒） */
 export const FINISH_DELAY = 11;
-export const BUMP_SPEED = 4;
 /** 可切换的镜头：追尾、司机室、侧面、高空 */
 export const VIEW_COUNT = 4;
 
@@ -37,7 +36,7 @@ export const lastStation = (line: LineId) => LINES[line].stations.length - 1;
 /** 这条线路的最高速度 */
 export const maxSpeed = (line: LineId) => MAX_SPEED * LINES[line].speedScale;
 
-export type ItemKind = 'star' | 'word' | 'cone';
+export type ItemKind = 'star' | 'word';
 export type Item = { id: number; kind: ItemKind; lane: number; z: number; taken: boolean; word?: number };
 
 export type Phase = 'dwell' | 'closing' | 'run' | 'docking' | 'done';
@@ -63,7 +62,6 @@ export type World = {
   stars: number;
   words: number[];
   perfectStops: number;
-  bumps: number;
   speeding: number;
   hornTime: number;
   /** 当前镜头编号（0 追尾、1 司机室、2 侧面、3 高空） */
@@ -90,7 +88,6 @@ export type GameEvent =
   | { type: 'arrive'; station: number; perfect: boolean }
   | { type: 'star'; id: number }
   | { type: 'word'; word: number }
-  | { type: 'bump'; id: number }
   | { type: 'lane'; lane: number }
   | { type: 'horn' }
   | { type: 'view'; view: number }
@@ -99,7 +96,7 @@ export type GameEvent =
 
 export type Medal = 'gold' | 'silver' | 'bronze';
 
-/** 在每个区间生成星星、单词卡和路障。区间越长星星越多；每个路障都避开前后两排星星的轨道。 */
+/** 在每个区间生成星星和单词卡。区间越长星星越多。 */
 function createItems(rng: RandomState, line: LineId): Item[] {
   const items: Item[] = [];
   let id = 0;
@@ -114,12 +111,6 @@ function createItems(rng: RandomState, line: LineId): Item[] {
       const z0 = start + row * gap;
       for (let k = 0; k < 5; k++) items.push({ id: id++, kind: 'star', lane, z: z0 + k * 4, taken: false });
     });
-    for (let c = 0; c < rowCount - 1; c++) {
-      if (c % 2 === 1 && c !== rowCount - 2) continue; // 路障隔一排放一个，别太多
-      const free = [0, 1, 2].filter(lane => lane !== rows[c] && lane !== rows[c + 1]);
-      const lane = free[randomInt(rng, 0, free.length - 1)];
-      items.push({ id: id++, kind: 'cone', lane, z: start + (c + 1) * gap - (gap - 16) / 2 + 2, taken: false });
-    }
     // 单词卡放在区间中段，和星星排错开
     const mid = Math.floor(rowCount / 2);
     items.push({ id: id++, kind: 'word', lane: rows[mid], z: start + mid * gap + 16 + (gap - 16) / 2, taken: false, word: seg % WORDS.length });
@@ -133,7 +124,7 @@ export function createWorld(seed = 20261117, line: LineId = 'line1'): World {
     started: false, phase: 'dwell', time: 0, z: 0, speed: 0, lane: 1, laneX: LANE_X[1],
     station: 0, dwellTime: DWELL_MIN, closeTime: 0, noticed: false, tooFast: false,
     line, minigameOn: false, stationDone: true, game: '',
-    items: createItems(rng, line), stars: 0, words: [], perfectStops: 0, bumps: 0, speeding: 0, hornTime: -10, view: 0, rng,
+    items: createItems(rng, line), stars: 0, words: [], perfectStops: 0, speeding: 0, hornTime: -10, view: 0, rng,
   };
 }
 
@@ -268,8 +259,7 @@ export function step(world: World, delta: number, intent: Intent, emit: (event: 
     if (Math.abs(LANE_X[item.lane] - world.laneX) > 1.4) continue;
     item.taken = true;
     if (item.kind === 'star') { world.stars++; emit({ type: 'star', id: item.id }); }
-    else if (item.kind === 'word') { world.words.push(item.word!); emit({ type: 'word', word: item.word! }); }
-    else { world.bumps++; world.speed = Math.min(world.speed, BUMP_SPEED); emit({ type: 'bump', id: item.id }); }
+    else { world.words.push(item.word!); emit({ type: 'word', word: item.word! }); }
   }
 }
 

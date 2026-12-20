@@ -105,7 +105,7 @@ export function createView(engine: Engine, world: World): GameView<World, GameEv
   const announcer = createAnnouncer(audio);
   const timers: ReturnType<typeof setTimeout>[] = [];
   const later = (seconds: number, fn: () => void) => { timers.push(setTimeout(fn, seconds * 1000)); };
-  let shake = 0, tilt = 0, lastLane = world.laneX;
+  let tilt = 0, lastLane = world.laneX;
   const f: Frame = { x: 0, z: 0, hx: 0, hz: 1 }, g: Frame = { x: 0, z: 0, hx: 0, hz: 1 };
 
   return {
@@ -151,11 +151,6 @@ export function createView(engine: Engine, world: World): GameView<World, GameEv
       else {
         const k = view === 1 ? 1 : 1 - Math.exp(-6 * delta);
         camPos.lerp(wantPos, k); camLook.lerp(wantLook, view === 1 ? 1 : 1 - Math.exp(-8 * delta));
-      }
-      if (shake > 0) {
-        shake = Math.max(0, shake - delta * 3);
-        camPos.y += Math.sin(elapsed * 45) * shake * 0.25;
-        camLook.x += Math.sin(elapsed * 60) * shake * 0.3;
       }
 
       // 隧道里换成暗色背景和雾；高空视角雾更远
@@ -207,7 +202,6 @@ export function createView(engine: Engine, world: World): GameView<World, GameEv
           if (item) bundle().items.onWord(item.id, current.laneX, current.z);
         } break;
         case 'star': bundle().items.onStar(current.laneX, current.z); break;
-        case 'bump': bundle().items.onBump(event.id, current.laneX); shake = 1; break;
         default: break;
       }
     },

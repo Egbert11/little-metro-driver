@@ -1,9 +1,9 @@
-# Beijing and Shanghai metro data
+# Metro route data
 
-The route and station GeoJSON files in this directory were generated from Amap's public subway map service:
+Route and station GeoJSON files are generated from Amap's public subway map service:
 
 `http://map.amap.com/service/subway?srhdata={city-code}_drw_{city}.json`
 
-Beijing uses city code `1100`; Shanghai uses `3100`. The files contain station order, Chinese and English names, coordinates, route colors, and line identifiers. Stations may appear more than once when they serve multiple lines.
+City codes: Beijing `1100`, Shanghai `3100`, Foshan `4406`, Changsha `4301`. The files contain station order, Chinese and English names, coordinates, route colors, and line identifiers. Interchange stations can appear once for each line they serve.
 
 The in-game route adapter is in `src/logic/cityRoutes.ts`.

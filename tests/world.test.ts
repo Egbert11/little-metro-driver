@@ -94,7 +94,7 @@ test('到站后要停够几秒才能再出发', () => {
   assert.equal(world.phase, 'run');
 });
 
-test('开到星星上会收集星星，撞到路障会减速', () => {
+test('开到星星上会收集星星，线路中没有障碍物', () => {
   const world = createWorld(); startDriving(world);
   const star = world.items.find(i => i.kind === 'star')!;
   world.lane = star.lane; world.laneX = LANE_X[star.lane];
@@ -104,23 +104,7 @@ test('开到星星上会收集星星，撞到路障会减速', () => {
   assert.ok(world.stars >= 1);
   assert.ok(events.some(e => e.type === 'star' && e.id === star.id));
 
-  const w2 = createWorld(); startDriving(w2);
-  const cone = w2.items.find(i => i.kind === 'cone')!;
-  w2.phase = 'run'; w2.z = cone.z - 2; w2.speed = 15; w2.lane = cone.lane; w2.laneX = LANE_X[cone.lane];
-  const hits: GameEvent[] = [];
-  simulate(w2, step, 0.3, () => GO, { events: hits });
-  assert.ok(cone.taken);
-  assert.equal(w2.bumps, 1);
-  assert.ok(w2.speed < 7);
-  assert.equal(hits.filter(e => e.type === 'bump').length, 1);
-});
-
-test('每排路障都避开前后的星星轨道', () => {
-  const world = createWorld();
-  for (const cone of world.items.filter(i => i.kind === 'cone')) {
-    const near = world.items.filter(i => i.kind === 'star' && Math.abs(i.z - cone.z) < 6);
-    assert.ok(near.every(s => s.lane !== cone.lane), `cone ${cone.id}`);
-  }
+  assert.ok(world.items.every(item => item.kind === 'star' || item.kind === 'word'));
 });
 
 test('收集单词卡会记下学到的单词', () => {
@@ -247,12 +231,14 @@ test('在站内打开小游戏，要补做任务；关掉就放行', () => {
 
 test('深圳 17 条线路都接进了线路表，站序与城市分组正确', async () => {
   const { LINES, LINE_IDS, linesOfCity, cityOf, transferColor } = await import('../src/logic/lines');
-  assert.equal(LINE_IDS.length, 86);
+  assert.equal(LINE_IDS.length, 98);
   assert.equal(linesOfCity('gz').length, 18);
   assert.equal(linesOfCity('sz').length, 17);
   assert.equal(linesOfCity('bj').length, 27);
   assert.equal(linesOfCity('sh').length, 24);
-  for (const id of [...linesOfCity('bj'), ...linesOfCity('sh')]) {
+  assert.equal(linesOfCity('fs').length, 5);
+  assert.equal(linesOfCity('cs').length, 7);
+  for (const id of [...linesOfCity('bj'), ...linesOfCity('sh'), ...linesOfCity('fs'), ...linesOfCity('cs')]) {
     assert.ok(LINES[id].stations.length >= 2, `${id} should include an ordered station route`);
   }
 

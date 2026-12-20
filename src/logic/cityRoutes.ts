@@ -3,16 +3,22 @@ import beijingLines from './data/beijing-line.json';
 import beijingStations from './data/beijing-station.json';
 import shanghaiLines from './data/shanghai-line.json';
 import shanghaiStations from './data/shanghai-station.json';
+import foshanLines from './data/foshan-line.json';
+import foshanStations from './data/foshan-station.json';
+import changshaLines from './data/changsha-line.json';
+import changshaStations from './data/changsha-station.json';
 
 type Feature = {
   geometry: { type: string; coordinates: number[] | number[][] };
   properties: { short: string; color: string; ls?: string; pshort?: string; name: string; en?: string };
 };
 type Collection = { features: Feature[] };
-const palette: Record<City, string> = { gz: '#f3c623', sz: '#00b140', bj: '#c52b35', sh: '#e3002a' };
+type AddedCity = 'bj' | 'sh' | 'fs' | 'cs';
+const palette: Record<City, string> = { gz: '#f3c623', sz: '#00b140', bj: '#c52b35', sh: '#e3002a', fs: '#007a53', cs: '#005bac' };
+const CITY_LABELS: Record<AddedCity, string> = { bj: '北京', sh: '上海', fs: '佛山', cs: '长沙' };
 const theme = (color: string): LineDef['theme'] => ({ platform: '#e3e8eb', tile: '#f4f6f7', pillar: '#cbd5db', pillarRound: true, edge: color, lamp: '#f7fbff', sign: '#18334a' });
 
-function routeLines(city: 'bj' | 'sh', lines: Collection, stationData: Collection): LineDef[] {
+function routeLines(city: AddedCity, lines: Collection, stationData: Collection): LineDef[] {
   const stationByLine = new Map<string, Feature[]>();
   for (const station of stationData.features) {
     const key = station.properties.ls ?? station.properties.pshort ?? '';
@@ -41,7 +47,7 @@ function routeLines(city: 'bj' | 'sh', lines: Collection, stationData: Collectio
     const id = `${city}-line-${index}` as LineDef['id'];
     return {
       id, city, name: feature.properties.short, badge: feature.properties.short.replace(/[^\dS]/g, ''), color,
-      intro: `${city === 'bj' ? '北京' : '上海'}地铁线路`,
+      intro: `${CITY_LABELS[city]}地铁线路`,
       span: `${stations[0]?.zh ?? ''} → ${stations.at(-1)?.zh ?? ''} · ${stations.length} 站`,
       trainLower: color, trainBand: '#ffffff', cars: 6, speedScale: 1,
       theme: theme(color), stations, recorded: false,
@@ -53,6 +59,8 @@ function routeLines(city: 'bj' | 'sh', lines: Collection, stationData: Collectio
 const cityRoutes: LineDef[] = [
   ...routeLines('bj', beijingLines as unknown as Collection, beijingStations as unknown as Collection),
   ...routeLines('sh', shanghaiLines as unknown as Collection, shanghaiStations as unknown as Collection),
+  ...routeLines('fs', foshanLines as unknown as Collection, foshanStations as unknown as Collection),
+  ...routeLines('cs', changshaLines as unknown as Collection, changshaStations as unknown as Collection),
 ];
 
 for (const line of cityRoutes) {

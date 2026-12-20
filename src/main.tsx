@@ -37,7 +37,7 @@ const game = defineGame<World, Intent, GameEvent>({
   engine: { camera: { mode: 'fixed', position: { x: 0, y: 9, z: -24 }, lookAt: { x: 0, y: 1.6, z: 16 }, projection: 'perspective', fov: 58 }, background: '#a9dcf2' },
   bindings: { ...DEFAULT_BINDINGS, horn: ['Space', 'KeyH'], view: ['KeyC', 'KeyV'], interact: ['KeyE'] },
   audio: {
-    sounds: { star: 'coin', word: 'sparkle', bump: 'bump', lane: 'whoosh', tooFast: 'knock', finish: 'win', taskDone: 'success' },
+    sounds: { star: 'coin', word: 'sparkle', lane: 'whoosh', tooFast: 'knock', finish: 'win', taskDone: 'success' },
   },
   createWorld: () => createWorld(undefined, selected),
   readIntent: input => mergeIntents({

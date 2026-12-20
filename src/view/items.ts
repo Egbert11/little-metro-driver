@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { clay, cylinder, block } from '@kit/engine/clay/clay';
 import { WORDS } from '../logic/lines';
 import { LANE_X, type Item, type World } from '../logic/world';
 import { wordCard } from './textures';
@@ -19,7 +18,7 @@ function starShape(outer: number, inner: number): THREE.Shape {
 
 type Spark = { mesh: THREE.Mesh; vel: THREE.Vector3; life: number };
 
-/** 沿途的星星、单词卡、路障，以及收集时的小星星特效 */
+/** 沿途的星星、单词卡，以及收集时的小星星特效 */
 export function createItems(scene: THREE.Scene, world: World) {
   const root = new THREE.Group(); scene.add(root);
   const stars = world.items.filter(i => i.kind === 'star');
@@ -29,21 +28,6 @@ export function createItems(scene: THREE.Scene, world: World) {
   const starMesh = new THREE.InstancedMesh(starGeo, starMat, stars.length);
   starMesh.frustumCulled = false;
   root.add(starMesh);
-
-  const coneMats = { cone: clay('#ef7d2d'), band: clay('#fff7ea'), base: clay('#2f3645') };
-  const cones = new Map<number, { group: THREE.Group; item: Item; hitAt: number; dir: number }>();
-  for (const item of world.items.filter(i => i.kind === 'cone')) {
-    const group = new THREE.Group();
-    block(group, coneMats.base, [0, 0.06, 0], [0.95, 0.12, 0.95]);
-    cylinder(group, coneMats.cone, [0, 0.7, 0], 0.07, 0.42, 1.15, 10);
-    cylinder(group, coneMats.band, [0, 0.75, 0], 0.2, 0.25, 0.2, 10).castShadow = false;
-    // 两个圆点眼睛，让路障看起来像一个小卡通角色
-    for (const s of [-1, 1]) cylinder(group, coneMats.base, [s * 0.09, 1.0, 0.13], 0.035, 0.035, 0.02, 8).rotation.x = Math.PI / 2;
-    placeOnPath(group, item.z, LANE_X[item.lane], 0.2);
-    group.userData.base = group.position.clone(); group.userData.yaw = group.rotation.y;
-    root.add(group);
-    cones.set(item.id, { group, item, hitAt: -1, dir: 1 });
-  }
 
   const cards = new Map<number, { group: THREE.Group; item: Item; takenAt: number }>();
   for (const item of world.items.filter(i => i.kind === 'word')) {
@@ -82,7 +66,6 @@ export function createItems(scene: THREE.Scene, world: World) {
   return {
     onStar(trainX: number, trainZ: number) { const p = sceneState.path.point(trainZ + 0.6, trainX, f); burst(p.x, 2, p.z, 5, 2.2); },
     onWord(id: number, trainX: number, trainZ: number) { const c = cards.get(id); if (c) c.takenAt = now; const p = sceneState.path.point(trainZ + 0.8, trainX, f); burst(p.x, 2.6, p.z, 12, 3.5); },
-    onBump(id: number, trainX: number) { const c = cones.get(id); if (c) { c.hitAt = now; c.dir = LANE_X[c.item.lane] >= trainX ? 1 : -1; } },
     update(current: World, delta: number, elapsed: number) {
       now = elapsed;
       const near0 = current.z - 30, near1 = current.z + 220;
@@ -96,20 +79,6 @@ export function createItems(scene: THREE.Scene, world: World) {
         starMesh.setMatrixAt(i, matrix.compose(pos, quat, scale));
       });
       starMesh.instanceMatrix.needsUpdate = true;
-      for (const cone of cones.values()) {
-        const g = cone.group;
-        g.visible = cone.item.z > near0 && cone.item.z < near1;
-        if (!g.visible) continue;
-        if (cone.hitAt >= 0) {
-          const t = elapsed - cone.hitAt;
-          sceneState.path.point(cone.item.z + t * 6, LANE_X[cone.item.lane] + cone.dir * t * 7, f);
-          g.position.set(f.x, 0.2 + Math.max(0, 3 * t - 5 * t * t), f.z);
-          g.rotation.z = -cone.dir * t * 6;
-          if (t > 1.2) g.visible = false;
-        } else {
-          g.rotation.z = Math.sin(elapsed * 2 + cone.item.z) * 0.06;
-        }
-      }
       for (const card of cards.values()) {
         const g = card.group;
         g.visible = card.item.z > near0 && card.item.z < near1;

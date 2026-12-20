@@ -41,10 +41,10 @@ export type LineId =
   | 'line10' | 'line11' | 'line12' | 'line13' | 'line14' | 'line18' | 'line21' | 'line22' | 'apm'
   | 'sz1' | 'sz2' | 'sz3' | 'sz4' | 'sz5' | 'sz6' | 'sz6b' | 'sz7' | 'sz8' | 'sz9'
   | 'sz10' | 'sz11' | 'sz12' | 'sz13' | 'sz14' | 'sz16' | 'sz20'
-  | `bj-line-${number}` | `sh-line-${number}`;
+  | `bj-line-${number}` | `sh-line-${number}` | `fs-line-${number}` | `cs-line-${number}`;
 
 /** 线路归属城市，选线页按城市分组 */
-export type City = 'gz' | 'sz' | 'bj' | 'sh';
+export type City = 'gz' | 'sz' | 'bj' | 'sh' | 'fs' | 'cs';
 
 export type LineDef = {
   id: LineId;
@@ -204,7 +204,7 @@ export const LINES: Record<LineId, LineDef> = { ...BASE_LINES, ...EXTRA_MAP, ...
 
 /** 线路所属城市（老数据默认广州） */
 export const cityOf = (id: LineId): City => LINES[id]?.city ?? 'gz';
-export const CITY_NAMES: Record<City, string> = { gz: '广州', sz: '深圳', bj: '北京', sh: '上海' };
+export const CITY_NAMES: Record<City, string> = { gz: '广州', sz: '深圳', bj: '北京', sh: '上海', fs: '佛山', cs: '长沙' };
 export const linesOfCity = (city: City): LineId[] => LINE_IDS.filter(id => cityOf(id) === city);
 
 export const isLineId = (value: string): value is LineId => (LINE_IDS as string[]).includes(value);

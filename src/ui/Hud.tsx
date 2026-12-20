@@ -219,7 +219,7 @@ function LinePicker({ game, touchOn, onPicked }: { game: GameHandle<World, GameE
         <p className={css.pickHook}>{LINE_IDS.length} 条线路 · {TOTAL_STATIONS} 个车站 · 每站普通话 / 粤语 / 英文播报</p>
         <p className={css.pickHook}>一路闯关：收集星星和英文单词，到站还要过任务（记忆翻牌 / 找规律 / 数一数 / 拼拼图 / 找茬 / 加减法 / 认汉字），答对才能继续开！</p>
         <p className={css.pickTip}>选一条线路，从起点站一路闯到终点站：进站要减速、开门先叮咚，到站完成任务才能出发，终点按收集和表现发金牌、银牌、铜牌～</p>
-        {(['gz', 'sz', 'bj', 'sh'] as City[]).map(city => (
+        {(['gz', 'sz', 'bj', 'sh', 'fs', 'cs'] as City[]).map(city => (
           <section key={city} className={css.pickGroup}>
             <h2>{CITY_NAMES[city]}地铁 · {linesOfCity(city).length} 条线路</h2>
             <div className={css.pickGrid}>
@@ -239,7 +239,7 @@ function LinePicker({ game, touchOn, onPicked }: { game: GameHandle<World, GameE
           </section>
         ))}
         <HowToList touchOn={touchOn} />
-        <p className={css.tips}>⭐ 收集星星　🔤 学英文单词　🚧 躲开路障　🚦 进站前减速　🧩 可开到站任务</p>
+        <p className={css.tips}>Collect stars, learn words, slow before stations, and complete tasks.</p>
       </div>
     </div>
   );
@@ -254,7 +254,7 @@ function TitleScreen({ game, touchOn, onPick }: { game: GameHandle<World, GameEv
         <h1>{CITY_NAMES[cityOf(line.id)]}地铁{line.name}<br /><small>小小司机</small></h1>
         <p>从 <b>{line.stations[0].zh}</b> 开到 <b>{line.stations[line.stations.length - 1].zh}</b>，一共 {line.stations.length} 个车站！</p>
         <HowToList touchOn={touchOn} />
-        <p className={css.tips}>⭐ 收集星星　🔤 收集英文单词卡　🚧 躲开小路障　🚦 进站前要减速</p>
+        <p className={css.tips}>Collect stars, learn words, slow before stations, and complete tasks.</p>
         <p className={css.tips}>🧩 还可以打开「到站任务」：每站玩一个小游戏才能继续（默认关闭）</p>
         <button className={css.bigButton} onClick={() => game.act((w, emit) => startDriving(w, emit))}>开始驾驶 ▶</button>
         <button className={css.bigButton} data-muted onClick={onPick}>换一条线路</button>
@@ -478,7 +478,6 @@ export function GameHud({ game }: { game: GameHandle<World, GameEvent> }) {
   useGameEvent(game, event => {
     if (event.type === 'star') setPulse(p => p + 1);
     if (event.type === 'tooFast') show('🐢 进站太快啦，要提前减速哦');
-    if (event.type === 'bump') show('🚧 哎呀，碰到路障了，换条轨道吧');
     if (event.type === 'arrive' && event.perfect && event.station > 0) show('🚦 安全停车！+3 分');
     if (event.type === 'taskDone') show('🎉 任务完成，可以出发啦！');
   });
