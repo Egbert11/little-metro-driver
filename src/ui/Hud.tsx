@@ -4,7 +4,7 @@ import { useGameEvent, useGameValue } from '@kit/app/useGameValue';
 import { Corner, Hud, KeyHint } from '@kit/ui/components';
 import { SoundButton } from '@kit/ui/sound';
 import {
-  LINES, LINE_IDS, WORDS, transferColor, cityOf, linesOfCity, CITY_IDS, CITY_NAMES, TOTAL_STATIONS, type City, type LineId,
+  LINES, LINE_IDS, WORDS, transferColor, cityOf, linesOfCity, CITY_IDS, CITY_NAMES, CITY_EN_NAMES, CITY_COUNTRY, COUNTRY_IDS, COUNTRY_NAMES, COUNTRY_FLAGS, TOTAL_STATIONS, type City, type CountryId, type LineId,
 } from '../logic/lines';
 import {
   canDepart, score, startDriving, lineProgress, nextView, setMinigame, switchLine, STATION_SPEED_LIMIT, MAX_SPEED, STAR_TOTAL,
@@ -206,6 +206,7 @@ function HowToList({ touchOn }: { touchOn: boolean }) {
 /** 打开游戏时先选一条线路：线路卡展示颜色、起终点和站数 */
 function LinePicker({ game, onPicked }: { game: GameHandle<World, GameEvent>; onPicked?: () => void }) {
   const current = useGameValue(game, w => w.line);
+  const [selectedCountry, setSelectedCountry] = useState<CountryId | null>(null);
   const [selectedCity, setSelectedCity] = useState<City | null>(null);
   const [search, setSearch] = useState('');
   const pick = (id: LineId) => {
@@ -215,7 +216,12 @@ function LinePicker({ game, onPicked }: { game: GameHandle<World, GameEvent>; on
     onPicked?.();
   };
   const query = search.trim().toLocaleLowerCase();
-  const visibleCities = CITY_IDS.filter(city => CITY_NAMES[city].toLocaleLowerCase().includes(query));
+  const countryCities = selectedCountry ? CITY_IDS.filter(city => CITY_COUNTRY[city] === selectedCountry) : [];
+  const visibleCities = countryCities.filter(city => !query || CITY_NAMES[city].toLocaleLowerCase().includes(query) || CITY_EN_NAMES[city].toLocaleLowerCase().includes(query));
+  const visibleCountries = COUNTRY_IDS.filter(country => {
+    const cities = CITY_IDS.filter(city => CITY_COUNTRY[city] === country);
+    return cities.length > 0 && (!query || COUNTRY_NAMES[country].toLocaleLowerCase().includes(query) || cities.some(city => CITY_NAMES[city].toLocaleLowerCase().includes(query)));
+  });
   const visibleLines = selectedCity ? linesOfCity(selectedCity).filter(id => {
     if (!query) return true;
     const line = LINES[id];
@@ -224,17 +230,17 @@ function LinePicker({ game, onPicked }: { game: GameHandle<World, GameEvent>; on
   return (
     <div className={css.overlay}>
       <div className={css.pickBox}>
-        <h1>开地铁啦！<br /><small>全国地铁 · Little Metro Driver</small></h1>
+        <h1>开地铁啦！<br /><small>全球城市地铁 · Little Metro Driver</small></h1>
         <p className={css.pickHook}>{CITY_IDS.length} 个城市 · {LINE_IDS.length} 条线路 · {TOTAL_STATIONS} 个车站</p>
         <label className={css.pickSearch}>
           <span aria-hidden="true">⌕</span>
-          <input value={search} onChange={event => setSearch(event.target.value)} placeholder={selectedCity ? '搜索线路名或车站名' : '搜索城市'} aria-label={selectedCity ? '搜索线路或车站' : '搜索城市'} />
+          <input value={search} onChange={event => setSearch(event.target.value)} placeholder={selectedCity ? '搜索线路名或车站名' : selectedCountry ? '搜索城市' : '搜索国家或城市'} aria-label={selectedCity ? '搜索线路或车站' : selectedCountry ? '搜索城市' : '搜索国家或城市'} />
           {search && <button type="button" onClick={() => setSearch('')} aria-label="清空搜索">×</button>}
         </label>
         {selectedCity ? (
           <section className={css.pickGroup}>
             <div className={css.pickHeading}>
-              <button className={css.pickBack} onClick={() => { setSelectedCity(null); setSearch(''); }}>← 城市列表</button>
+              <button className={css.pickBack} onClick={() => { setSelectedCity(null); setSearch(''); }}>← {COUNTRY_NAMES[selectedCountry!]}</button>
               <h2>{CITY_NAMES[selectedCity]}地铁 <span>{visibleLines.length}/{linesOfCity(selectedCity).length} 条线路</span></h2>
             </div>
             <div className={css.pickGrid}>
@@ -251,15 +257,40 @@ function LinePicker({ game, onPicked }: { game: GameHandle<World, GameEvent>; on
               {!visibleLines.length && <p className={css.pickEmpty}>没有匹配的线路或车站</p>}
             </div>
           </section>
-        ) : (
+        ) : selectedCountry ? (
           <div className={css.pickCities}>
             {visibleCities.map(city => (
               <button key={city} className={css.pickCity} onClick={() => { setSelectedCity(city); setSearch(''); }}>
-                <b>{CITY_NAMES[city]}</b><span>{linesOfCity(city).length} 条线路</span><i aria-hidden="true">›</i>
+                <b>{CITY_NAMES[city]}<small>{CITY_EN_NAMES[city]}</small></b><span>{linesOfCity(city).length} 条线路</span><i aria-hidden="true">›</i>
               </button>
             ))}
             {!visibleCities.length && <p className={css.pickEmpty}>没有匹配的城市</p>}
           </div>
+        ) : (
+          <>
+            <div className={css.pickWorld}>
+              <div className={css.pickGlobe} aria-hidden="true">
+                <svg viewBox="0 0 180 180" role="presentation">
+                  <circle cx="90" cy="90" r="82" />
+                  <path d="M36 43 52 31l14 4 4 12-9 8 5 12-10 10-2 18-12 4-8-14-8-5 4-16-8-7zm43-18 12-8 18 4 7 12-6 9 12 8-2 12-14 4-4 11-11-6-8-15-13-6 2-13zm34 48 17-5 14 8 8 15-8 10-1 13-12 8-9-5-1-15-14-10zm-70 42 11-8 15 7 3 12-8 9-1 18-10 5-5-11-12-8z" />
+                  <ellipse cx="90" cy="90" rx="38" ry="82" />
+                  <ellipse cx="90" cy="90" rx="75" ry="28" />
+                  <path d="M10 90h160M90 8v164" />
+                </svg>
+              </div>
+              <div><b>下一站，世界</b><span>选择国家或地区</span></div>
+            </div>
+            <div className={css.pickCountries}>
+              {visibleCountries.map(country => {
+                const count = CITY_IDS.filter(city => CITY_COUNTRY[city] === country).length;
+                return <button key={country} className={css.pickCountry} onClick={() => { setSelectedCountry(country); setSearch(''); }}>
+                  <span className={css.pickFlag} aria-hidden="true">{COUNTRY_FLAGS[country]}</span>
+                  <b>{COUNTRY_NAMES[country]}</b><small>{count} 个城市</small><i aria-hidden="true">›</i>
+                </button>;
+              })}
+              {!visibleCountries.length && <p className={css.pickEmpty}>没有匹配的国家或地区</p>}
+            </div>
+          </>
         )}
         <p className={css.pickTip}>选好线路后从起点开往终点，进站前减速并完成到站任务。</p>
       </div>

@@ -96,11 +96,12 @@ export function createAnnouncer(audio: GameAudio) {
     if (timer) clearTimeout(timer);
     try { speechSynthesis.cancel(); } catch { /* 忽略 */ }
     queue = [];
-    const langs: { lang: Lang; code: string; text: string }[] = [
+    const candidates: { lang: Lang; code: string; text: string }[] = [
       { lang: 'm', code: 'zh-CN', text: texts.m },
       { lang: 'c', code: 'zh-HK', text: texts.c },
       { lang: 'e', code: 'en-US', text: texts.e },
     ];
+    const langs = candidates.filter(item => item.text.trim().length > 0);
     setLang(null);
     timer = setTimeout(() => {
       const step = (index: number) => {

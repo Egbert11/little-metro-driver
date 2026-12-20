@@ -194,12 +194,29 @@ kbd {
 .pickSearch input { flex: 1; min-width: 0; height: 46px; border: 0; outline: 0; background: transparent; color: #26303d; font: inherit; font-size: 16px; }
 .pickSearch button { border: 0; background: transparent; color: #6a7583; font: inherit; font-size: 24px; cursor: pointer; }
 .pickCities { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; text-align: left; }
+.pickWorld { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 2px 0 18px; padding: 15px; border-radius: 20px; background: linear-gradient(115deg, #e8f5ff, #f3f8ed); color: #26303d; }
+.pickWorld > div:last-child { display: flex; flex-direction: column; gap: 4px; }
+.pickWorld b { font-size: 19px; font-weight: 900; }
+.pickWorld span { color: #68788a; font-size: 14px; }
+.pickGlobe { width: 104px; height: 104px; flex: 0 0 auto; filter: drop-shadow(0 5px 5px #54748a35); }
+.pickGlobe svg { width: 100%; height: 100%; overflow: visible; }
+.pickGlobe circle { fill: #2686c4; stroke: #155d91; stroke-width: 3; }
+.pickGlobe path { fill: #a8d38b; stroke: #79ad67; stroke-width: 1.5; stroke-linejoin: round; }
+.pickGlobe ellipse, .pickGlobe > svg > path:last-child { fill: none; stroke: #ffffffa8; stroke-width: 1.5; }
+.pickCountries { display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 9px; text-align: left; }
+.pickCountry { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 12px; border: 2px solid #d9e6ed; border-radius: 15px; background: #fff; color: #26303d; text-align: left; font: inherit; cursor: pointer; transition: transform 0.12s, border-color 0.12s; }
+.pickCountry:hover { transform: translateY(-2px); border-color: #62a9ce; }
+.pickCountry b { flex: 1; font-size: 15px; font-weight: 850; }
+.pickCountry small { color: #7b8491; font-size: 12px; white-space: nowrap; }
+.pickCountry i { color: #3890b9; font-size: 20px; font-style: normal; }
+.pickFlag { font-size: 25px; line-height: 1; }
 .pickCity {
   display: flex; align-items: center; gap: 5px; min-height: 72px; padding: 12px 14px; border: 2px solid #efe1be; border-radius: 16px;
   background: #fff; color: #26303d; text-align: left; font: inherit; cursor: pointer; transition: transform 0.12s, border-color 0.12s;
 }
 .pickCity:hover { transform: translateY(-2px); border-color: #e9bd42; }
 .pickCity b { font-size: 19px; font-weight: 900; }
+.pickCity b small { display: block; margin-top: 2px; color: #7b8491; font-size: 11px; font-weight: 700; }
 .pickCity span { margin-left: auto; color: #7b8491; font-size: 12px; white-space: nowrap; }
 .pickCity i { color: #e2574c; font-size: 20px; font-style: normal; }
 .pickGroup h2 {
@@ -375,6 +392,11 @@ kbd {
   .pickBox h1 small { font-size: 16px; }
   .pickTip, .pickHook { font-size: 14px; }
   .pickCities { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pickCountries { grid-template-columns: 1fr; gap: 7px; }
+  .pickWorld { justify-content: flex-start; gap: 12px; margin-bottom: 12px; padding: 10px 12px; }
+  .pickGlobe { width: 76px; height: 76px; }
+  .pickWorld b { font-size: 17px; }
+  .pickCountry { min-height: 56px; }
   .pickCity { min-height: 62px; padding: 9px; }
   .pickCity b { font-size: 17px; }
   .pickCity span { font-size: 11px; }

@@ -2,6 +2,7 @@
 import { EXTRA } from './linesExtra';
 import { SHENZHEN } from './linesShenzhen';
 import { CITY_ROUTES } from './cityRoutes';
+import { INTERNATIONAL_ROUTES } from './internationalRoutes';
 
 export type Station = {
   /** 简体站名（普通话播报与站牌） */
@@ -44,10 +45,12 @@ export type LineId =
   | `bj-line-${number}` | `sh-line-${number}` | `fs-line-${number}` | `cs-line-${number}`
   | `cd-line-${number}` | `hz-line-${number}` | `cq-line-${number}` | `wh-line-${number}` | `su-line-${number}`
   | `xa-line-${number}` | `nj-line-${number}` | `zz-line-${number}` | `tj-line-${number}` | `hf-line-${number}`
-  | `qd-line-${number}` | `dg-line-${number}` | `nb-line-${number}`;
+  | `qd-line-${number}` | `dg-line-${number}` | `nb-line-${number}` | `${City}-line-${number}`;
 
 /** 线路归属城市，选线页按城市分组 */
-export type City = 'gz' | 'sz' | 'bj' | 'sh' | 'fs' | 'cs' | 'cd' | 'hz' | 'cq' | 'wh' | 'su' | 'xa' | 'nj' | 'zz' | 'tj' | 'hf' | 'qd' | 'dg' | 'nb';
+export type City = 'gz' | 'sz' | 'bj' | 'sh' | 'fs' | 'cs' | 'cd' | 'hz' | 'cq' | 'wh' | 'su' | 'xa' | 'nj' | 'zz' | 'tj' | 'hf' | 'qd' | 'dg' | 'nb'
+  | 'tok' | 'osa' | 'sel' | 'sin' | 'hkg' | 'tpe' | 'lon' | 'par' | 'ber' | 'nyc' | 'was' | 'tor' | 'mex' | 'sao' | 'msc' | 'ist' | 'dxb' | 'bkk' | 'del' | 'jkt';
+export type CountryId = 'cn' | 'jp' | 'kr' | 'sg' | 'gb' | 'fr' | 'de' | 'us' | 'ca' | 'mx' | 'br' | 'ru' | 'tr' | 'ae' | 'th' | 'in' | 'id';
 
 export type LineDef = {
   id: LineId;
@@ -199,27 +202,43 @@ export const LINE_IDS: LineId[] = [
   'line13', 'line14', 'line18', 'line21', 'line22', 'apm',
   'sz1', 'sz2', 'sz3', 'sz4', 'sz5', 'sz6', 'sz6b', 'sz7', 'sz8', 'sz9', 'sz10', 'sz11', 'sz12', 'sz13', 'sz14', 'sz16', 'sz20',
   ...CITY_ROUTES.map(line => line.id),
+  ...INTERNATIONAL_ROUTES.map(line => line.id),
 ];
 const EXTRA_MAP = Object.fromEntries(EXTRA.map(line => [line.id, line])) as Record<string, LineDef>;
 const SZ_MAP = Object.fromEntries(SHENZHEN.map(line => [line.id, line])) as Record<string, LineDef>;
 const CITY_MAP = Object.fromEntries(CITY_ROUTES.map(line => [line.id, line])) as Record<string, LineDef>;
-export const LINES: Record<LineId, LineDef> = { ...BASE_LINES, ...EXTRA_MAP, ...SZ_MAP, ...CITY_MAP } as Record<LineId, LineDef>;
+const INTERNATIONAL_MAP = Object.fromEntries(INTERNATIONAL_ROUTES.map(line => [line.id, line])) as Record<string, LineDef>;
+export const LINES: Record<LineId, LineDef> = { ...BASE_LINES, ...EXTRA_MAP, ...SZ_MAP, ...CITY_MAP, ...INTERNATIONAL_MAP } as Record<LineId, LineDef>;
 
 /** 线路所属城市（老数据默认广州） */
 export const cityOf = (id: LineId): City => LINES[id]?.city ?? 'gz';
 export const CITY_NAMES: Record<City, string> = {
   gz: '广州', sz: '深圳', bj: '北京', sh: '上海', fs: '佛山', cs: '长沙', cd: '成都', hz: '杭州', cq: '重庆', wh: '武汉',
   su: '苏州', xa: '西安', nj: '南京', zz: '郑州', tj: '天津', hf: '合肥', qd: '青岛', dg: '东莞', nb: '宁波',
+  tok: '东京', osa: '大阪', sel: '首尔', sin: '新加坡', hkg: '香港', tpe: '台北', lon: '伦敦', par: '巴黎', ber: '柏林',
+  nyc: '纽约', was: '华盛顿', tor: '多伦多', mex: '墨西哥城', sao: '圣保罗', msc: '莫斯科', ist: '伊斯坦布尔', dxb: '迪拜', bkk: '曼谷', del: '新德里', jkt: '雅加达',
 };
 export const CITY_EN_NAMES: Record<City, string> = {
   gz: 'Guangzhou', sz: 'Shenzhen', bj: 'Beijing', sh: 'Shanghai', fs: 'Foshan', cs: 'Changsha', cd: 'Chengdu', hz: 'Hangzhou',
   cq: 'Chongqing', wh: 'Wuhan', su: 'Suzhou', xa: "Xi'an", nj: 'Nanjing', zz: 'Zhengzhou', tj: 'Tianjin', hf: 'Hefei', qd: 'Qingdao', dg: 'Dongguan', nb: 'Ningbo',
+  tok: 'Tokyo', osa: 'Osaka', sel: 'Seoul', sin: 'Singapore', hkg: 'Hong Kong', tpe: 'Taipei', lon: 'London', par: 'Paris', ber: 'Berlin',
+  nyc: 'New York', was: 'Washington', tor: 'Toronto', mex: 'Mexico City', sao: 'São Paulo', msc: 'Moscow', ist: 'Istanbul', dxb: 'Dubai', bkk: 'Bangkok', del: 'New Delhi', jkt: 'Jakarta',
 };
 export const CITY_YUE_NAMES: Record<City, string> = {
   gz: '廣州', sz: '深圳', bj: '北京', sh: '上海', fs: '佛山', cs: '長沙', cd: '成都', hz: '杭州', cq: '重慶', wh: '武漢',
   su: '蘇州', xa: '西安', nj: '南京', zz: '鄭州', tj: '天津', hf: '合肥', qd: '青島', dg: '東莞', nb: '寧波',
+  tok: '東京', osa: '大阪', sel: '首爾', sin: '新加坡', hkg: '香港', tpe: '台北', lon: '倫敦', par: '巴黎', ber: '柏林',
+  nyc: '紐約', was: '華盛頓', tor: '多倫多', mex: '墨西哥城', sao: '聖保羅', msc: '莫斯科', ist: '伊斯坦堡', dxb: '杜拜', bkk: '曼谷', del: '新德里', jkt: '雅加達',
 };
-export const CITY_IDS: City[] = ['gz', 'sz', 'bj', 'sh', 'cd', 'hz', 'cq', 'wh', 'su', 'xa', 'nj', 'cs', 'zz', 'tj', 'hf', 'qd', 'dg', 'nb', 'fs'];
+export const CITY_IDS: City[] = ['gz', 'sz', 'bj', 'sh', 'cd', 'hz', 'cq', 'wh', 'su', 'xa', 'nj', 'cs', 'zz', 'tj', 'hf', 'qd', 'dg', 'nb', 'fs', 'tok', 'osa', 'sel', 'sin', 'hkg', 'tpe', 'lon', 'par', 'ber', 'nyc', 'was', 'tor', 'mex', 'sao', 'msc', 'ist', 'dxb', 'bkk', 'del', 'jkt'];
+export const COUNTRY_NAMES: Record<CountryId, string> = { cn: '中国 / 中国香港 / 中国台湾', jp: '日本', kr: '韩国', sg: '新加坡', gb: '英国', fr: '法国', de: '德国', us: '美国', ca: '加拿大', mx: '墨西哥', br: '巴西', ru: '俄罗斯', tr: '土耳其', ae: '阿联酋', th: '泰国', in: '印度', id: '印度尼西亚' };
+export const COUNTRY_FLAGS: Record<CountryId, string> = { cn: '🇨🇳', jp: '🇯🇵', kr: '🇰🇷', sg: '🇸🇬', gb: '🇬🇧', fr: '🇫🇷', de: '🇩🇪', us: '🇺🇸', ca: '🇨🇦', mx: '🇲🇽', br: '🇧🇷', ru: '🇷🇺', tr: '🇹🇷', ae: '🇦🇪', th: '🇹🇭', in: '🇮🇳', id: '🇮🇩' };
+export const COUNTRY_IDS: CountryId[] = ['cn', 'jp', 'kr', 'sg', 'gb', 'fr', 'de', 'us', 'ca', 'mx', 'br', 'ru', 'tr', 'ae', 'th', 'in', 'id'];
+export const CITY_COUNTRY: Record<City, CountryId> = {
+  gz: 'cn', sz: 'cn', bj: 'cn', sh: 'cn', fs: 'cn', cs: 'cn', cd: 'cn', hz: 'cn', cq: 'cn', wh: 'cn',
+  su: 'cn', xa: 'cn', nj: 'cn', zz: 'cn', tj: 'cn', hf: 'cn', qd: 'cn', dg: 'cn', nb: 'cn',
+  tok: 'jp', osa: 'jp', sel: 'kr', sin: 'sg', hkg: 'cn', tpe: 'cn', lon: 'gb', par: 'fr', ber: 'de', nyc: 'us', was: 'us', tor: 'ca', mex: 'mx', sao: 'br', msc: 'ru', ist: 'tr', dxb: 'ae', bkk: 'th', del: 'in', jkt: 'id',
+};
 export const linesOfCity = (city: City): LineId[] => LINE_IDS.filter(id => cityOf(id) === city);
 
 export const isLineId = (value: string): value is LineId => (LINE_IDS as string[]).includes(value);

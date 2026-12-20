@@ -1,4 +1,4 @@
-import type { LineDef, Station, City } from './lines';
+import { CITY_COUNTRY, CITY_EN_NAMES, CITY_NAMES, type LineDef, type Station, type City } from './lines';
 import beijingLines from './data/beijing-line.json';
 import beijingStations from './data/beijing-station.json';
 import shanghaiLines from './data/shanghai-line.json';
@@ -40,14 +40,10 @@ type Feature = {
 };
 type Collection = { features: Feature[] };
 type AddedCity = 'bj' | 'sh' | 'fs' | 'cs' | 'cd' | 'hz' | 'cq' | 'wh' | 'su' | 'xa' | 'nj' | 'zz' | 'tj' | 'hf' | 'qd' | 'dg' | 'nb';
-const palette: Record<City, string> = {
+const palette: Partial<Record<City, string>> = {
   gz: '#f3c623', sz: '#00b140', bj: '#c52b35', sh: '#e3002a', fs: '#007a53', cs: '#005bac',
   cd: '#00a74a', hz: '#008c95', cq: '#0072bc', wh: '#6b3c91', su: '#d71920', xa: '#009b77',
   nj: '#8a1538', zz: '#008eaa', tj: '#00529b', hf: '#e5007d', qd: '#009fe3', dg: '#f08c00', nb: '#6b9b37',
-};
-const CITY_LABELS: Record<AddedCity, string> = {
-  bj: '北京', sh: '上海', fs: '佛山', cs: '长沙', cd: '成都', hz: '杭州', cq: '重庆', wh: '武汉',
-  su: '苏州', xa: '西安', nj: '南京', zz: '郑州', tj: '天津', hf: '合肥', qd: '青岛', dg: '东莞', nb: '宁波',
 };
 const theme = (color: string): LineDef['theme'] => ({ platform: '#e3e8eb', tile: '#f4f6f7', pillar: '#cbd5db', pillarRound: true, edge: color, lamp: '#f7fbff', sign: '#18334a' });
 
@@ -76,11 +72,11 @@ function routeLines(city: AddedCity, lines: Collection, stationData: Collection)
       const [lon, lat] = station.geometry.coordinates as number[];
       return { zh: station.properties.name, hk: station.properties.name, en: station.properties.en || station.properties.name, transfer: [], ground: false, lat, lon };
     });
-    const color = feature.properties.color ? `#${feature.properties.color.replace(/^#/, '')}` : palette[city];
+    const color = feature.properties.color ? `#${feature.properties.color.replace(/^#/, '')}` : palette[city] ?? '#2d8ab7';
     const id = `${city}-line-${index}` as LineDef['id'];
     return {
       id, city, name: feature.properties.short, badge: feature.properties.short.replace(/[^\dS]/g, ''), color,
-      intro: `${CITY_LABELS[city]}地铁线路`,
+      intro: CITY_COUNTRY[city] === 'cn' ? `${CITY_NAMES[city]}地铁线路` : `${CITY_EN_NAMES[city]} Metro line`,
       span: `${stations[0]?.zh ?? ''} → ${stations.at(-1)?.zh ?? ''} · ${stations.length} 站`,
       trainLower: color, trainBand: '#ffffff', cars: 6, speedScale: 1,
       theme: theme(color), stations, recorded: false,

@@ -175,12 +175,13 @@ export function createView(engine: Engine, world: World): GameView<World, GameEv
           // 停稳 → 开门“叮咚叮咚” → 三语到站播报
           later(0.5, () => doorChime(audio));
           const clip = arrivalsOf(current.line)[event.station];
+          const line = bundle().line;
           if (clip) announcer.announce(clip, 2.2, 'arrive', false);
           else {
             // 没有录音的线路：用浏览器语音合成念站名
             const stations = bundle().line.stations;
             const station = stations[event.station];
-            if (station) announcer.speak(arrivalText(station, event.station === stations.length - 1), 2.2);
+            if (station) announcer.speak(arrivalText(station, event.station === stations.length - 1, cityOf(line.id)), 2.2);
           }
           break;
         }
@@ -188,11 +189,12 @@ export function createView(engine: Engine, world: World): GameView<World, GameEv
           // 关门“嘀嘀嘀” → 起步后播报“下一站”
           doorBeep(audio);
           const clip = nextStopsOf(current.line)[event.next];
+          const line = bundle().line;
           if (clip) announcer.announce(clip, CLOSE_TIME + 1.2, 'next');
           else {
             const stations = bundle().line.stations;
             const station = stations[event.next];
-            if (station) announcer.speak(nextText(station, event.next === stations.length - 1), CLOSE_TIME + 1.2);
+            if (station) announcer.speak(nextText(station, event.next === stations.length - 1, cityOf(line.id)), CLOSE_TIME + 1.2);
           }
           break;
         }
