@@ -79,7 +79,7 @@ export function destinationBoard(text: string): THREE.CanvasTexture {
 }
 
 /** 隧道口上方的字 */
-export function portalSign(color = '#f3c623', name = '1号线', city = '广州'): THREE.CanvasTexture {
+export function portalSign(color = '#f3c623', name = '1号线', city = '地铁'): THREE.CanvasTexture {
   return canvasTexture(1024, 192, g => {
     g.fillStyle = color; g.fillRect(0, 0, 1024, 192);
     g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';

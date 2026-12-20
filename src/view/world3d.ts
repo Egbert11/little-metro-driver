@@ -6,7 +6,8 @@ import type { Frame, PathData } from '../logic/path';
 import { LANE_X, OPPOSITE_X } from '../logic/world';
 import { sceneState } from './sceneState';
 import { poster, portalSign } from './textures';
-import { POSTERS_GZ, POSTERS_SZ } from './posters';
+import { postersForCity } from './posters';
+import { CITY_NAMES } from '../logic/lines';
 
 export const RIGHT_WALL = -11.4;
 export const LEFT_WALL = 15.6;
@@ -82,7 +83,7 @@ class Sweeper {
 
 /** 轨道、地面城市、隧道、隧道海报和灯 */
 export function createLine(scene: THREE.Scene, line: LineDef, path: PathData) {
-  const CITY_TEXT = line.city === 'sz' ? '深圳' : '广州';
+  const CITY_TEXT = CITY_NAMES[line.city ?? 'gz'];
   sceneState.path = path;
   sceneState.color = line.color;
   const root = new THREE.Group();
@@ -158,7 +159,7 @@ export function createLine(scene: THREE.Scene, line: LineDef, path: PathData) {
   }
 
   // 海报：隧道两侧墙上；地面段立在路边的广告牌
-  const posterMats = (line.city === 'sz' ? POSTERS_SZ : POSTERS_GZ).map(spec => new THREE.MeshBasicMaterial({ map: poster(spec) }));
+  const posterMats = postersForCity(line.city ?? 'gz').map(spec => new THREE.MeshBasicMaterial({ map: poster(spec) }));
   const posterGeo = new THREE.PlaneGeometry(4.5, 3);
   const frameGeo = new THREE.BoxGeometry(4.8, 3.3, 0.12);
   let posterIndex = 0;

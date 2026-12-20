@@ -211,6 +211,14 @@ export const CITY_NAMES: Record<City, string> = {
   gz: '广州', sz: '深圳', bj: '北京', sh: '上海', fs: '佛山', cs: '长沙', cd: '成都', hz: '杭州', cq: '重庆', wh: '武汉',
   su: '苏州', xa: '西安', nj: '南京', zz: '郑州', tj: '天津', hf: '合肥', qd: '青岛', dg: '东莞', nb: '宁波',
 };
+export const CITY_EN_NAMES: Record<City, string> = {
+  gz: 'Guangzhou', sz: 'Shenzhen', bj: 'Beijing', sh: 'Shanghai', fs: 'Foshan', cs: 'Changsha', cd: 'Chengdu', hz: 'Hangzhou',
+  cq: 'Chongqing', wh: 'Wuhan', su: 'Suzhou', xa: "Xi'an", nj: 'Nanjing', zz: 'Zhengzhou', tj: 'Tianjin', hf: 'Hefei', qd: 'Qingdao', dg: 'Dongguan', nb: 'Ningbo',
+};
+export const CITY_YUE_NAMES: Record<City, string> = {
+  gz: '廣州', sz: '深圳', bj: '北京', sh: '上海', fs: '佛山', cs: '長沙', cd: '成都', hz: '杭州', cq: '重慶', wh: '武漢',
+  su: '蘇州', xa: '西安', nj: '南京', zz: '鄭州', tj: '天津', hf: '合肥', qd: '青島', dg: '東莞', nb: '寧波',
+};
 export const CITY_IDS: City[] = ['gz', 'sz', 'bj', 'sh', 'cd', 'hz', 'cq', 'wh', 'su', 'xa', 'nj', 'cs', 'zz', 'tj', 'hf', 'qd', 'dg', 'nb', 'fs'];
 export const linesOfCity = (city: City): LineId[] => LINE_IDS.filter(id => cityOf(id) === city);
 

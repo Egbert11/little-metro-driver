@@ -224,7 +224,7 @@ function LinePicker({ game, onPicked }: { game: GameHandle<World, GameEvent>; on
   return (
     <div className={css.overlay}>
       <div className={css.pickBox}>
-        <h1>开地铁啦！<br /><small>广州 · 深圳 小小司机 · Little Metro Driver</small></h1>
+        <h1>开地铁啦！<br /><small>全国地铁 · Little Metro Driver</small></h1>
         <p className={css.pickHook}>{CITY_IDS.length} 个城市 · {LINE_IDS.length} 条线路 · {TOTAL_STATIONS} 个车站</p>
         <label className={css.pickSearch}>
           <span aria-hidden="true">⌕</span>

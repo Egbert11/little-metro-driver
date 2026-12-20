@@ -1,3 +1,4 @@
+import type { City } from '../logic/lines';
 import type { PosterSpec } from './textures';
 
 /** 海报按线路所在城市切换：广州讲羊城地铁史，深圳讲鹏城地铁史与海边地标 */
@@ -64,3 +65,21 @@ export const POSTERS_SZ: PosterSpec[] = [
 ];
 
 export const POSTERS = POSTERS_GZ;
+
+/** City-specific posters are reserved for Guangzhou and Shenzhen. Other cities use shared metro and English content. */
+export const POSTERS_GENERAL: PosterSpec[] = [
+  { kind: 'english', icon: '👋', title: 'Hello! 你好', sub: '见到朋友说 Hello', color: '#6f9fc9' },
+  { kind: 'english', icon: '🔴', title: 'Red 红色', sub: 'An apple is red.', color: '#e2574c' },
+  { kind: 'history', icon: '🚉', title: '先下后上', sub: '排队候车，不挤不推', color: '#f3c623' },
+  { kind: 'english', icon: '🙏', title: 'Thank you! 谢谢', sub: '别人帮助你，要说 Thank you', color: '#7bbf9a' },
+  { kind: 'history', icon: '🟨', title: '安全候车', sub: '请站在安全线内等候列车', color: '#f3c623' },
+  { kind: 'english', icon: '🔵', title: 'Blue 蓝色', sub: 'The sky is blue.', color: '#4f86c6' },
+  { kind: 'english', icon: '🎫', title: 'Ticket 车票', sub: 'Please show your ticket.', color: '#7bbf9a' },
+  { kind: 'history', icon: '🚪', title: '小心车门', sub: '列车到站后，请先下车再上车', color: '#e9a45b' },
+];
+
+export function postersForCity(city: City): PosterSpec[] {
+  if (city === 'gz') return POSTERS_GZ;
+  if (city === 'sz') return POSTERS_SZ;
+  return POSTERS_GENERAL;
+}

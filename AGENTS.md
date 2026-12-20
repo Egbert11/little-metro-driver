@@ -1,12 +1,12 @@
-# little-metro-driver (开地铁啦！广州深圳小小司机)
+# little-metro-driver (开地铁啦！全国城市小小司机)
 
 ## 项目定位
-- 基于 Three.js + React 的儿童地铁模拟驾驶与英语启蒙网页小游戏（`https://metro.kvlab.cn/`），覆盖广州地铁 18 条线路与深圳地铁 17 条线路（共 35 条真实线路）。
-- 支持普通话、粤语、英语三语到站/下站播报（16 条广州录制线路采用 MP3，其余采用 Web Speech API），并内置 8 种到站启蒙小任务与 4 种视角。
+- 基于 Three.js + React 的儿童地铁模拟驾驶与英语启蒙网页小游戏（`https://metro.kvlab.cn/`），覆盖全国 19 个城市、252 条地铁线路。
+- 支持普通话、粤语、英语三语到站/下站播报（16 条广州录制线路采用 MP3，其余采用 Web Speech API；欢迎词按城市生成），并内置 8 种到站启蒙小任务与 4 种视角。
 - 技术栈：React 19 + TypeScript + Vite 8 + Three.js (`0.171.0`) + Vitest + `oxlint`。
 
 ## 目录结构
-- `src/logic/`：纯游戏逻辑与线路数据（`lines.ts`、`linesExtra.ts`、`linesShenzhen.ts`、`world.ts`、`path.ts`、`minigames.ts`、`touchInput.ts`）
+- `src/logic/`：纯游戏逻辑与线路数据（`lines.ts`、`linesExtra.ts`、`linesShenzhen.ts`、`cityRoutes.ts`、`data/`、`world.ts`、`path.ts`、`minigames.ts`、`touchInput.ts`）
 - `src/view/`：Three.js 3D 场景与模型渲染（`world3d.ts`、`scene.ts`、`sceneState.ts`、`train.ts`、`stations.ts`、`items.ts`、`posters.ts`、`textures.ts`）
 - `src/audio/`：三语报站与音频资源管理（`announcer.ts`、`clips.ts`、`stationText.ts`）
 - `src/ui/`：驾驶 HUD 与小游戏弹窗（`Hud.tsx`、`MinigamePanel.tsx`、`hud.module.css`）

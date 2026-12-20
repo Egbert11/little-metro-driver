@@ -1,5 +1,5 @@
 /** 用站点数据拼出三语播报文字（没有录音的线路走浏览器语音合成）。 */
-import type { City, Station } from '../logic/lines';
+import { CITY_EN_NAMES, CITY_NAMES, CITY_YUE_NAMES, type City, type Station } from '../logic/lines';
 
 const MANDARIN_NUM = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十', '二十一', '二十二'];
 const CANTONESE_NUM = MANDARIN_NUM;
@@ -49,11 +49,12 @@ export function yueLineName(name: string): string {
 
 /** 上车欢迎词（每条线用自己的城市、线路名和终点站） */
 export function welcomeText(name: string, last: Station, city: City = 'gz') {
-  const zh = city === 'sz' ? '深圳' : '广州';
-  const en = city === 'sz' ? 'Shenzhen' : 'Guangzhou';
+  const zh = CITY_NAMES[city];
+  const yue = CITY_YUE_NAMES[city];
+  const en = CITY_EN_NAMES[city];
   return {
     m: `欢迎乘坐${zh}地铁${name}，本次列车开往${last.zh}。列车运行中，请站稳扶好。`,
-    c: `歡迎乘搭${zh}地鐵${yueLineName(name)}，本次列車開往${last.hk}。列車行駛期間，請企穩扶好。`,
+    c: `歡迎乘搭${yue}地鐵${yueLineName(name)}，本次列車開往${last.hk}。列車行駛期間，請企穩扶好。`,
     e: `Welcome to ${en} Metro ${name}. This train is bound for ${last.en}. Please hold the handrail.`,
   };
 }
