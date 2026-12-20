@@ -7,15 +7,48 @@ import foshanLines from './data/foshan-line.json';
 import foshanStations from './data/foshan-station.json';
 import changshaLines from './data/changsha-line.json';
 import changshaStations from './data/changsha-station.json';
+import chengduLines from './data/cd-line.json';
+import chengduStations from './data/cd-station.json';
+import hangzhouLines from './data/hz-line.json';
+import hangzhouStations from './data/hz-station.json';
+import chongqingLines from './data/cq-line.json';
+import chongqingStations from './data/cq-station.json';
+import wuhanLines from './data/wh-line.json';
+import wuhanStations from './data/wh-station.json';
+import suzhouLines from './data/su-line.json';
+import suzhouStations from './data/su-station.json';
+import xianLines from './data/xa-line.json';
+import xianStations from './data/xa-station.json';
+import nanjingLines from './data/nj-line.json';
+import nanjingStations from './data/nj-station.json';
+import zhengzhouLines from './data/zz-line.json';
+import zhengzhouStations from './data/zz-station.json';
+import tianjinLines from './data/tj-line.json';
+import tianjinStations from './data/tj-station.json';
+import hefeiLines from './data/hf-line.json';
+import hefeiStations from './data/hf-station.json';
+import qingdaoLines from './data/qd-line.json';
+import qingdaoStations from './data/qd-station.json';
+import dongguanLines from './data/dg-line.json';
+import dongguanStations from './data/dg-station.json';
+import ningboLines from './data/nb-line.json';
+import ningboStations from './data/nb-station.json';
 
 type Feature = {
   geometry: { type: string; coordinates: number[] | number[][] };
   properties: { short: string; color: string; ls?: string; pshort?: string; name: string; en?: string };
 };
 type Collection = { features: Feature[] };
-type AddedCity = 'bj' | 'sh' | 'fs' | 'cs';
-const palette: Record<City, string> = { gz: '#f3c623', sz: '#00b140', bj: '#c52b35', sh: '#e3002a', fs: '#007a53', cs: '#005bac' };
-const CITY_LABELS: Record<AddedCity, string> = { bj: '北京', sh: '上海', fs: '佛山', cs: '长沙' };
+type AddedCity = 'bj' | 'sh' | 'fs' | 'cs' | 'cd' | 'hz' | 'cq' | 'wh' | 'su' | 'xa' | 'nj' | 'zz' | 'tj' | 'hf' | 'qd' | 'dg' | 'nb';
+const palette: Record<City, string> = {
+  gz: '#f3c623', sz: '#00b140', bj: '#c52b35', sh: '#e3002a', fs: '#007a53', cs: '#005bac',
+  cd: '#00a74a', hz: '#008c95', cq: '#0072bc', wh: '#6b3c91', su: '#d71920', xa: '#009b77',
+  nj: '#8a1538', zz: '#008eaa', tj: '#00529b', hf: '#e5007d', qd: '#009fe3', dg: '#f08c00', nb: '#6b9b37',
+};
+const CITY_LABELS: Record<AddedCity, string> = {
+  bj: '北京', sh: '上海', fs: '佛山', cs: '长沙', cd: '成都', hz: '杭州', cq: '重庆', wh: '武汉',
+  su: '苏州', xa: '西安', nj: '南京', zz: '郑州', tj: '天津', hf: '合肥', qd: '青岛', dg: '东莞', nb: '宁波',
+};
 const theme = (color: string): LineDef['theme'] => ({ platform: '#e3e8eb', tile: '#f4f6f7', pillar: '#cbd5db', pillarRound: true, edge: color, lamp: '#f7fbff', sign: '#18334a' });
 
 function routeLines(city: AddedCity, lines: Collection, stationData: Collection): LineDef[] {
@@ -61,6 +94,19 @@ const cityRoutes: LineDef[] = [
   ...routeLines('sh', shanghaiLines as unknown as Collection, shanghaiStations as unknown as Collection),
   ...routeLines('fs', foshanLines as unknown as Collection, foshanStations as unknown as Collection),
   ...routeLines('cs', changshaLines as unknown as Collection, changshaStations as unknown as Collection),
+  ...routeLines('cd', chengduLines as unknown as Collection, chengduStations as unknown as Collection),
+  ...routeLines('hz', hangzhouLines as unknown as Collection, hangzhouStations as unknown as Collection),
+  ...routeLines('cq', chongqingLines as unknown as Collection, chongqingStations as unknown as Collection),
+  ...routeLines('wh', wuhanLines as unknown as Collection, wuhanStations as unknown as Collection),
+  ...routeLines('su', suzhouLines as unknown as Collection, suzhouStations as unknown as Collection),
+  ...routeLines('xa', xianLines as unknown as Collection, xianStations as unknown as Collection),
+  ...routeLines('nj', nanjingLines as unknown as Collection, nanjingStations as unknown as Collection),
+  ...routeLines('zz', zhengzhouLines as unknown as Collection, zhengzhouStations as unknown as Collection),
+  ...routeLines('tj', tianjinLines as unknown as Collection, tianjinStations as unknown as Collection),
+  ...routeLines('hf', hefeiLines as unknown as Collection, hefeiStations as unknown as Collection),
+  ...routeLines('qd', qingdaoLines as unknown as Collection, qingdaoStations as unknown as Collection),
+  ...routeLines('dg', dongguanLines as unknown as Collection, dongguanStations as unknown as Collection),
+  ...routeLines('nb', ningboLines as unknown as Collection, ningboStations as unknown as Collection),
 ];
 
 for (const line of cityRoutes) {

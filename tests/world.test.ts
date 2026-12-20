@@ -229,16 +229,20 @@ test('在站内打开小游戏，要补做任务；关掉就放行', () => {
   assert.ok(canDepart(world));
 });
 
-test('深圳 17 条线路都接进了线路表，站序与城市分组正确', async () => {
+test('各城市地铁线路均接入线路表，站序和城市分组正确', async () => {
   const { LINES, LINE_IDS, linesOfCity, cityOf, transferColor } = await import('../src/logic/lines');
-  assert.equal(LINE_IDS.length, 98);
+  assert.equal(LINE_IDS.length, 252);
   assert.equal(linesOfCity('gz').length, 18);
   assert.equal(linesOfCity('sz').length, 17);
   assert.equal(linesOfCity('bj').length, 27);
   assert.equal(linesOfCity('sh').length, 24);
   assert.equal(linesOfCity('fs').length, 5);
   assert.equal(linesOfCity('cs').length, 7);
-  for (const id of [...linesOfCity('bj'), ...linesOfCity('sh'), ...linesOfCity('fs'), ...linesOfCity('cs')]) {
+  assert.deepEqual(
+    Object.fromEntries((['cd', 'hz', 'cq', 'wh', 'su', 'xa', 'nj', 'zz', 'tj', 'hf', 'qd', 'dg', 'nb'] as const).map(city => [city, linesOfCity(city).length])),
+    { cd: 18, hz: 16, cq: 16, wh: 13, su: 9, xa: 12, nj: 15, zz: 13, tj: 14, hf: 9, qd: 8, dg: 2, nb: 9 },
+  );
+  for (const id of LINE_IDS.filter(id => !['line1', 'line2'].includes(id) && cityOf(id) !== 'gz' && cityOf(id) !== 'sz')) {
     assert.ok(LINES[id].stations.length >= 2, `${id} should include an ordered station route`);
   }
 

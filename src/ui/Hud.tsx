@@ -4,7 +4,7 @@ import { useGameEvent, useGameValue } from '@kit/app/useGameValue';
 import { Corner, Hud, KeyHint } from '@kit/ui/components';
 import { SoundButton } from '@kit/ui/sound';
 import {
-  LINES, LINE_IDS, WORDS, transferColor, cityOf, linesOfCity, CITY_NAMES, TOTAL_STATIONS, type City, type LineId,
+  LINES, LINE_IDS, WORDS, transferColor, cityOf, linesOfCity, CITY_IDS, CITY_NAMES, TOTAL_STATIONS, type City, type LineId,
 } from '../logic/lines';
 import {
   canDepart, score, startDriving, lineProgress, nextView, setMinigame, switchLine, STATION_SPEED_LIMIT, MAX_SPEED, STAR_TOTAL,
@@ -204,42 +204,64 @@ function HowToList({ touchOn }: { touchOn: boolean }) {
 }
 
 /** 打开游戏时先选一条线路：线路卡展示颜色、起终点和站数 */
-function LinePicker({ game, touchOn, onPicked }: { game: GameHandle<World, GameEvent>; touchOn: boolean; onPicked?: () => void }) {
+function LinePicker({ game, onPicked }: { game: GameHandle<World, GameEvent>; onPicked?: () => void }) {
   const current = useGameValue(game, w => w.line);
+  const [selectedCity, setSelectedCity] = useState<City | null>(null);
+  const [search, setSearch] = useState('');
   const pick = (id: LineId) => {
     try { localStorage.setItem('gz-metro-line', id); localStorage.setItem('gz-metro-picked', '1'); } catch { /* 浏览器禁用存储时也能玩 */ }
     // 直接在当前页面换线，不刷新（刷新会受缓存和存档回写影响）
     game.act(w => switchLine(w, id));
     onPicked?.();
   };
+  const query = search.trim().toLocaleLowerCase();
+  const visibleCities = CITY_IDS.filter(city => CITY_NAMES[city].toLocaleLowerCase().includes(query));
+  const visibleLines = selectedCity ? linesOfCity(selectedCity).filter(id => {
+    if (!query) return true;
+    const line = LINES[id];
+    return `${line.name} ${line.badge} ${line.span} ${line.stations.map(station => station.zh).join(' ')}`.toLocaleLowerCase().includes(query);
+  }) : [];
   return (
     <div className={css.overlay}>
       <div className={css.pickBox}>
         <h1>开地铁啦！<br /><small>广州 · 深圳 小小司机 · Little Metro Driver</small></h1>
-        <p className={css.pickHook}>{LINE_IDS.length} 条线路 · {TOTAL_STATIONS} 个车站 · 每站普通话 / 粤语 / 英文播报</p>
-        <p className={css.pickHook}>一路闯关：收集星星和英文单词，到站还要过任务（记忆翻牌 / 找规律 / 数一数 / 拼拼图 / 找茬 / 加减法 / 认汉字），答对才能继续开！</p>
-        <p className={css.pickTip}>选一条线路，从起点站一路闯到终点站：进站要减速、开门先叮咚，到站完成任务才能出发，终点按收集和表现发金牌、银牌、铜牌～</p>
-        {(['gz', 'sz', 'bj', 'sh', 'fs', 'cs'] as City[]).map(city => (
-          <section key={city} className={css.pickGroup}>
-            <h2>{CITY_NAMES[city]}地铁 · {linesOfCity(city).length} 条线路</h2>
+        <p className={css.pickHook}>{CITY_IDS.length} 个城市 · {LINE_IDS.length} 条线路 · {TOTAL_STATIONS} 个车站</p>
+        <label className={css.pickSearch}>
+          <span aria-hidden="true">⌕</span>
+          <input value={search} onChange={event => setSearch(event.target.value)} placeholder={selectedCity ? '搜索线路名或车站名' : '搜索城市'} aria-label={selectedCity ? '搜索线路或车站' : '搜索城市'} />
+          {search && <button type="button" onClick={() => setSearch('')} aria-label="清空搜索">×</button>}
+        </label>
+        {selectedCity ? (
+          <section className={css.pickGroup}>
+            <div className={css.pickHeading}>
+              <button className={css.pickBack} onClick={() => { setSelectedCity(null); setSearch(''); }}>← 城市列表</button>
+              <h2>{CITY_NAMES[selectedCity]}地铁 <span>{visibleLines.length}/{linesOfCity(selectedCity).length} 条线路</span></h2>
+            </div>
             <div className={css.pickGrid}>
-              {linesOfCity(city).map(id => {
+              {visibleLines.map(id => {
                 const line = LINES[id];
                 return (
                   <button key={id} className={css.pickCard} style={{ borderColor: line.color }} onClick={() => pick(id)} data-current={id === current || undefined}>
                     <span className={css.pickBadge} style={{ background: line.color }}>{line.badge}</span>
-                    <b>{line.name}</b>
-                    <i>{line.span}</i>
-                    <small>{line.intro}</small>
-                    {line.recorded === false && <em>语音播报</em>}
+                    <span className={css.pickCardInfo}><b>{line.name}</b><i>{line.span}</i></span>
+                    {line.recorded === false && <em>语音</em>}
                   </button>
                 );
               })}
+              {!visibleLines.length && <p className={css.pickEmpty}>没有匹配的线路或车站</p>}
             </div>
           </section>
-        ))}
-        <HowToList touchOn={touchOn} />
-        <p className={css.tips}>Collect stars, learn words, slow before stations, and complete tasks.</p>
+        ) : (
+          <div className={css.pickCities}>
+            {visibleCities.map(city => (
+              <button key={city} className={css.pickCity} onClick={() => { setSelectedCity(city); setSearch(''); }}>
+                <b>{CITY_NAMES[city]}</b><span>{linesOfCity(city).length} 条线路</span><i aria-hidden="true">›</i>
+              </button>
+            ))}
+            {!visibleCities.length && <p className={css.pickEmpty}>没有匹配的城市</p>}
+          </div>
+        )}
+        <p className={css.pickTip}>选好线路后从起点开往终点，进站前减速并完成到站任务。</p>
       </div>
     </div>
   );
@@ -254,7 +276,7 @@ function TitleScreen({ game, touchOn, onPick }: { game: GameHandle<World, GameEv
         <h1>{CITY_NAMES[cityOf(line.id)]}地铁{line.name}<br /><small>小小司机</small></h1>
         <p>从 <b>{line.stations[0].zh}</b> 开到 <b>{line.stations[line.stations.length - 1].zh}</b>，一共 {line.stations.length} 个车站！</p>
         <HowToList touchOn={touchOn} />
-        <p className={css.tips}>Collect stars, learn words, slow before stations, and complete tasks.</p>
+        <p className={css.tips}>收集星星、学习英语单词、进站前减速并完成到站任务。</p>
         <p className={css.tips}>🧩 还可以打开「到站任务」：每站玩一个小游戏才能继续（默认关闭）</p>
         <button className={css.bigButton} onClick={() => game.act((w, emit) => startDriving(w, emit))}>开始驾驶 ▶</button>
         <button className={css.bigButton} data-muted onClick={onPick}>换一条线路</button>
@@ -574,7 +596,7 @@ export function GameHud({ game }: { game: GameHandle<World, GameEvent> }) {
           </div>
         </div>
       )}
-      {(!started && !picked) || pickerOpen ? <LinePicker game={game} touchOn={touchOn} onPicked={() => { setPickerOpen(false); setPicked(true); }} /> : null}
+      {(!started && !picked) || pickerOpen ? <LinePicker game={game} onPicked={() => { setPickerOpen(false); setPicked(true); }} /> : null}
       {!started && picked && !pickerOpen && <TitleScreen game={game} touchOn={touchOn} onPick={() => setPickerOpen(true)} />}
       {phase === 'done' && <Results game={game} />}
     </Hud>
