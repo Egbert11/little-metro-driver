@@ -41,7 +41,9 @@ export const INTERNATIONAL_ROUTES: LineDef[] = (routeData as RouteData[]).map(ro
     name: route.name,
     badge: badgeFor(route.name) || route.badge.slice(0, 3).toUpperCase(),
     color,
-    intro: `${route.name} metro service`,
+    intro: route.city === 'hkg' ? `香港地铁${route.name}`
+      : route.city === 'tpe' ? `台北捷运${route.name}`
+        : `${route.name} metro service`,
     span: `${stations[0]?.en ?? ''} → ${stations.at(-1)?.en ?? ''} · ${stations.length} stations`,
     trainLower: color,
     trainBand: '#ffffff',

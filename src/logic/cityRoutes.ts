@@ -1,4 +1,4 @@
-import { CITY_COUNTRY, CITY_EN_NAMES, CITY_NAMES, type LineDef, type Station, type City } from './lines';
+import type { LineDef, Station, City } from './lines';
 import beijingLines from './data/beijing-line.json';
 import beijingStations from './data/beijing-station.json';
 import shanghaiLines from './data/shanghai-line.json';
@@ -33,6 +33,11 @@ import dongguanLines from './data/dg-line.json';
 import dongguanStations from './data/dg-station.json';
 import ningboLines from './data/nb-line.json';
 import ningboStations from './data/nb-station.json';
+
+const DOMESTIC_CITY_NAMES: Partial<Record<City, string>> = {
+  bj: '北京', sh: '上海', fs: '佛山', cs: '长沙', cd: '成都', hz: '杭州', cq: '重庆', wh: '武汉',
+  su: '苏州', xa: '西安', nj: '南京', zz: '郑州', tj: '天津', hf: '合肥', qd: '青岛', dg: '东莞', nb: '宁波',
+};
 
 type Feature = {
   geometry: { type: string; coordinates: number[] | number[][] };
@@ -76,7 +81,7 @@ function routeLines(city: AddedCity, lines: Collection, stationData: Collection)
     const id = `${city}-line-${index}` as LineDef['id'];
     return {
       id, city, name: feature.properties.short, badge: feature.properties.short.replace(/[^\dS]/g, ''), color,
-      intro: CITY_COUNTRY[city] === 'cn' ? `${CITY_NAMES[city]}地铁线路` : `${CITY_EN_NAMES[city]} Metro line`,
+      intro: `${DOMESTIC_CITY_NAMES[city] ?? '城市'}地铁线路`,
       span: `${stations[0]?.zh ?? ''} → ${stations.at(-1)?.zh ?? ''} · ${stations.length} 站`,
       trainLower: color, trainBand: '#ffffff', cars: 6, speedScale: 1,
       theme: theme(color), stations, recorded: false,

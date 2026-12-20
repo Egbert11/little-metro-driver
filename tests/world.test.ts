@@ -230,8 +230,8 @@ test('在站内打开小游戏，要补做任务；关掉就放行', () => {
 });
 
 test('各城市地铁线路均接入线路表，站序和城市分组正确', async () => {
-  const { LINES, LINE_IDS, linesOfCity, cityOf, CITY_NAMES, transferColor } = await import('../src/logic/lines');
-  assert.equal(LINE_IDS.length, 252);
+  const { LINES, LINE_IDS, linesOfCity, cityOf, CITY_NAMES, CITY_COUNTRY, transferColor } = await import('../src/logic/lines');
+  assert.equal(LINE_IDS.length, 472);
   assert.equal(linesOfCity('gz').length, 18);
   assert.equal(linesOfCity('sz').length, 17);
   assert.equal(linesOfCity('bj').length, 27);
@@ -244,7 +244,7 @@ test('各城市地铁线路均接入线路表，站序和城市分组正确', as
   );
   for (const id of LINE_IDS.filter(id => !['line1', 'line2'].includes(id) && cityOf(id) !== 'gz' && cityOf(id) !== 'sz')) {
     assert.ok(LINES[id].stations.length >= 2, `${id} should include an ordered station route`);
-    assert.ok(LINES[id].intro.startsWith(CITY_NAMES[cityOf(id)]), `${id} intro should use its own city`);
+    if (CITY_COUNTRY[cityOf(id)] === 'cn') assert.ok(LINES[id].intro.startsWith(CITY_NAMES[cityOf(id)]), `${id} intro should use its own city`);
   }
 
   const sz1 = LINES.sz1;
@@ -285,7 +285,7 @@ test('深圳线路的换乘编号都在已实现线路范围内，且能直接�
 
 test('所有城市线路的欢迎词按所属城市生成', async () => {
   const { welcomeText } = await import('../src/audio/stationText');
-  const { LINES, CITY_IDS, CITY_NAMES, CITY_EN_NAMES, CITY_YUE_NAMES, linesOfCity } = await import('../src/logic/lines');
+  const { LINES, CITY_IDS, CITY_NAMES, CITY_EN_NAMES, CITY_YUE_NAMES, CITY_COUNTRY, linesOfCity } = await import('../src/logic/lines');
   const sz = welcomeText(LINES.sz1.name, LINES.sz1.stations[LINES.sz1.stations.length - 1], 'sz');
   assert.ok(sz.m.includes('深圳地铁') && !sz.m.includes('广州'));
   assert.ok(!sz.c.includes('广州'));
@@ -298,8 +298,13 @@ test('所有城市线路的欢迎词按所属城市生成', async () => {
     for (const id of linesOfCity(city)) {
       const line = LINES[id];
       const welcome = welcomeText(line.name, line.stations.at(-1)!, city);
-      assert.ok(welcome.m.startsWith(`欢迎乘坐${CITY_NAMES[city]}地铁`), `${id} Mandarin welcome`);
-      assert.ok(welcome.c.startsWith(`歡迎乘搭${CITY_YUE_NAMES[city]}地鐵`), `${id} Cantonese welcome`);
+      if (CITY_COUNTRY[city] === 'cn') {
+        assert.ok(welcome.m.startsWith(`欢迎乘坐${CITY_NAMES[city]}地铁`), `${id} Mandarin welcome`);
+        assert.ok(welcome.c.startsWith(`歡迎乘搭${CITY_YUE_NAMES[city]}地鐵`), `${id} Cantonese welcome`);
+      } else {
+        assert.equal(welcome.m, '', `${id} should not have a Mandarin welcome`);
+        assert.equal(welcome.c, '', `${id} should not have a Cantonese welcome`);
+      }
       assert.ok(welcome.e.startsWith(`Welcome to ${CITY_EN_NAMES[city]} Metro`), `${id} English welcome`);
     }
   }
