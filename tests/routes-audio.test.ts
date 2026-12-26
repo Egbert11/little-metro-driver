@@ -43,3 +43,30 @@ test('all playable branches emit one ordered departure and arrival per segment w
     expect(events, id).toEqual(expected);
   }
 }, 30000);
+
+test('range loader returns exact reusable clips and accepts full-file servers', async () => {
+  const { createVoiceLoader } = await import('../src/audio/stationVoice');
+  const line = LINES['sh-line-5'];
+  const spec = stationVoice(line, 'next', line.stations[1]);
+  const pack = new Uint8Array(readFileSync('public' + spec.url)).buffer;
+  const [expected] = extractSpeech(pack, spec.keys);
+  const signal = new AbortController().signal;
+  const original = globalThis.fetch;
+  try {
+    for (const partial of [true, false]) {
+      const load = createVoiceLoader();
+      let requests = 0;
+      globalThis.fetch = async (_, init) => {
+        requests++;
+        const [start, end] = new Headers(init?.headers).get('Range')!.slice(6).split('-').map(Number);
+        return partial ? new Response(pack.slice(start, end + 1), { status: 206 }) : new Response(pack);
+      };
+      const [first] = await load(spec, signal);
+      expect(first).toEqual(expected);
+      structuredClone(first, { transfer: [first] });
+      const [second] = await load(spec, signal);
+      expect(second).toEqual(expected);
+      expect(requests).toBe(partial ? 2 : 1);
+    }
+  } finally { globalThis.fetch = original; }
+});

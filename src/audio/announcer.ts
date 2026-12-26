@@ -1,4 +1,4 @@
-import { extractSpeech, type StationVoice } from './stationVoice';
+import { createVoiceLoader, type StationVoice } from './stationVoice';
 import type { GameAudio } from '@kit/engine/audio/GameAudio';
 import { pianoTone, tone } from '@kit/engine/audio/synth';
 import type { Announcement } from './clips';
@@ -126,17 +126,7 @@ export function createAnnouncer(audio: GameAudio) {
     voice.play().catch(failed);
   };
 
-  let cached: { url: string; data: ArrayBuffer } | undefined;
-  const loadPack = async (spec: StationVoice, signal: AbortSignal) => {
-    if (cached?.url !== spec.url) {
-      const response = await fetch(spec.url, { signal });
-      if (!response.ok) throw new Error('Voice pack unavailable');
-      const data = await response.arrayBuffer();
-      if (signal.aborted) throw new Error('Cancelled');
-      cached = { url: spec.url, data };
-    }
-    return extractSpeech(cached.data, spec.keys);
-  };
+  const loadPack = createVoiceLoader();
 
   const speak = (texts: Record<Lang, string>, delay: number, kind: AnnounceKind, local?: string | StationVoice) => {
     interrupt();
@@ -156,7 +146,14 @@ export function createAnnouncer(audio: GameAudio) {
     const playLocal = (failed: () => void) => {
       if (!prepared || triedLocal) { failed(); return; }
       triedLocal = true;
-      timer = setTimeout(() => { controller.abort(); failed(); }, 1800);
+      // With no device voice, a slow download is still the only way to speak.
+      // interrupt() aborts it as soon as a newer announcement supersedes it.
+      let canReplace = false;
+      try { canReplace = !!window.speechSynthesis?.getVoices().some(v => v.lang.startsWith(primary === 'm' ? 'zh' : 'en')); }
+      catch { /* Web Speech unavailable */ }
+      if (canReplace && (typeof local === 'string' || local?.preferred)) {
+        timer = setTimeout(() => { controller.abort(); failed(); }, 4500);
+      }
       void prepared.then(node => {
         if (controller.signal.aborted || id !== generation) { node?.disconnect(); return; }
         clearTimeout(timer);

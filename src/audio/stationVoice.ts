@@ -1,4 +1,4 @@
-﻿import { CITY_COUNTRY, type LineDef, type Station } from '../logic/lines';
+import { CITY_COUNTRY, type LineDef, type Station } from '../logic/lines';
 import type { AnnounceKind } from './announcer';
 
 export interface StationVoice {
@@ -9,16 +9,59 @@ export interface StationVoice {
 }
 
 // Each pack starts with a one-line UTF-8 index. Offsets refer to the MP3 payload after it.
-export function extractSpeech(pack: ArrayBuffer, keys: string[]): ArrayBuffer[] {
+const HEADER_BYTES = 4096;
+
+function readIndex(pack: ArrayBuffer) {
   const end = new Uint8Array(pack).indexOf(10);
-  if (end < 0) throw new Error('Missing voice index');
+  if (end < 0 || end >= HEADER_BYTES) throw new Error('Missing voice index');
   const index: Record<string, [number, number]> = JSON.parse(new TextDecoder().decode(pack.slice(0, end)));
-  return keys.map(key => {
+  return (key: string) => {
     const [offset, size] = index[key];
-    const start = end + 1 + offset;
-    if (!(offset >= 0 && size > 0 && start + size <= pack.byteLength)) throw new Error('Bad voice index');
+    if (!(offset >= 0 && size > 0)) throw new Error('Bad voice index');
+    return { start: end + 1 + offset, size };
+  };
+}
+
+export function extractSpeech(pack: ArrayBuffer, keys: string[]): ArrayBuffer[] {
+  const locate = readIndex(pack);
+  return keys.map(key => {
+    const { start, size } = locate(key);
+    if (start + size > pack.byteLength) throw new Error('Truncated voice pack');
     return pack.slice(start, start + size);
   });
+}
+
+/** Keep just the selected line. Servers without byte ranges return a complete pack. */
+export function createVoiceLoader() {
+  let cached: { url: string; locate: ReturnType<typeof readIndex>; parts: Map<string, ArrayBuffer>; full?: ArrayBuffer } | undefined;
+  return async ({ url, keys }: StationVoice, signal: AbortSignal) => {
+    const read = async (start: number, size: number) => {
+      const response = await fetch(url, { signal, headers: { Range: `bytes=${start}-${start + size - 1}` } });
+      if (!response.ok) throw new Error('Voice unavailable');
+      const data = await response.arrayBuffer();
+      if (signal.aborted) throw new Error('Cancelled');
+      return { data, full: response.status === 200 };
+    };
+    if (cached?.url !== url) {
+      const { data, full } = await read(0, HEADER_BYTES);
+      cached = { url, locate: readIndex(data), parts: new Map(), full: full ? data : undefined };
+    }
+    const pack = cached;
+    if (pack.full) return extractSpeech(pack.full, keys);
+    return Promise.all(keys.map(async key => {
+      const { start, size } = pack.locate(key);
+      let part = pack.parts.get(key);
+      if (!part) {
+        const { data, full } = await read(start, size);
+        if (full) pack.full = data;
+        part = full ? data.slice(start, start + size) : data;
+        if (part.byteLength !== size) throw new Error('Truncated voice clip');
+        pack.parts.set(key, part);
+      }
+      // decodeAudioData transfers its input buffer.
+      return part.slice(0);
+    }));
+  };
 }
 
 export function stationVoice(line: LineDef, kind: AnnounceKind, station: Station): StationVoice {

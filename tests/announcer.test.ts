@@ -89,3 +89,12 @@ test('a pending voice pack cannot play after changing line', async () => {
   expect(node.start).not.toHaveBeenCalled();
   player.dispose();
 });
+
+test('slow local speech still plays when Web Speech is unavailable', async () => {
+  const { player, audio, node } = setup();
+  audio.prepareVoice.mockReturnValueOnce(new Promise(done => setTimeout(() => done(node), 5000)));
+  player.speak(texts, 0, 'next', { url: 'pack.bin', keys: ['next', '@虹桥路'], lang: 'm', preferred: true });
+  await vi.advanceTimersByTimeAsync(5001);
+  expect(node.start).toHaveBeenCalledOnce();
+  player.dispose();
+});
