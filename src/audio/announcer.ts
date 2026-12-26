@@ -74,7 +74,28 @@ export function createAnnouncer(audio: GameAudio) {
 
   const level = () => (audio.volumes.muted ? 0 : Math.min(1, audio.volumes.master * 1.2));
   const applyVolume = () => { voice.volume = level(); word.volume = level() * 0.9; };
-  const unsubscribe = audio.subscribe(applyVolume);
+  let generation = 0;
+  let request: AbortController | undefined;
+  let source: AudioBufferSourceNode | undefined;
+  const interrupt = () => {
+    generation++;
+    clearTimeout(timer);
+    request?.abort();
+    request = undefined;
+    source?.stop();
+    source = undefined;
+    voice.pause();
+    voice.onended = voice.onerror = null;
+    try { window.speechSynthesis?.cancel(); } catch { /* unavailable */ }
+    queue = [];
+    state.kind = null;
+    setLang(null);
+  };
+  const stop = () => { interrupt(); word.pause(); };
+  const unsubscribe = audio.subscribe(() => {
+    applyVolume();
+    if (!level()) stop();
+  });
   applyVolume();
 
   const setLang = (lang: Lang | null) => { state.lang = lang; notify(); };
@@ -85,17 +106,26 @@ export function createAnnouncer(audio: GameAudio) {
     setLang(item.lang);
     voice.src = item.src;
     applyVolume();
-    voice.play().catch(() => { timer = setTimeout(next, 300); });
+    const id = generation;
+    let advanced = false;
+    const advance = () => {
+      if (advanced || id !== generation) return;
+      advanced = true;
+      timer = setTimeout(next, 350);
+    };
+    voice.onended = voice.onerror = advance;
+    voice.play().catch(advance);
   };
-  voice.addEventListener('ended', () => { timer = setTimeout(next, 350); });
-  voice.addEventListener('error', () => { timer = setTimeout(next, 200); });
 
-  /** 没有录音的线路：用浏览器语音合成，按 普通话 → 粤语 → 英语 依次念 */
-  const speak = (texts: { m: string; c: string; e: string }, delay = 1.2) => {
-    if (typeof speechSynthesis === 'undefined') return;
-    if (timer) clearTimeout(timer);
-    try { speechSynthesis.cancel(); } catch { /* 忽略 */ }
-    queue = [];
+  const speak = (texts: Record<Lang, string>, delay: number, kind: AnnounceKind, mandarin?: string) => {
+    interrupt();
+    if (disposed || !level()) return;
+    const id = generation;
+    state.serial++;
+    state.kind = kind;
+    // Fetch during the door sounds. Failed or slow requests fall back to TTS.
+    const controller = request = new AbortController();
+    const prepared = mandarin ? audio.prepareVoice(mandarin, controller.signal).catch(() => null) : null;
     const candidates: { lang: Lang; code: string; text: string }[] = [
       { lang: 'm', code: 'zh-CN', text: texts.m },
       { lang: 'c', code: 'zh-HK', text: texts.c },
@@ -105,10 +135,16 @@ export function createAnnouncer(audio: GameAudio) {
     setLang(null);
     timer = setTimeout(() => {
       const step = (index: number) => {
-        if (disposed || index >= langs.length) { setLang(null); return; }
+        if (id !== generation) return;
+        if (index >= langs.length || typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+          state.kind = null;
+          setLang(null);
+          return;
+        }
         const item = langs[index];
         const utterance = new SpeechSynthesisUtterance(item.text);
         utterance.lang = item.code;
+        utterance.volume = level();
         const style = SPEECH_STYLE[item.lang];
         utterance.rate = style.rate;
         utterance.pitch = style.pitch;
@@ -119,7 +155,7 @@ export function createAnnouncer(audio: GameAudio) {
         } catch { /* 没有语音列表时用默认声音 */ }
         let advanced = false;
         const go = () => {
-          if (advanced) return;
+          if (advanced || id !== generation) return;
           advanced = true;
           if (timer) clearTimeout(timer);
           timer = setTimeout(() => step(index + 1), style.gapMs);
@@ -131,33 +167,44 @@ export function createAnnouncer(audio: GameAudio) {
         timer = setTimeout(go, 8000);
         try { speechSynthesis.speak(utterance); } catch { go(); }
       };
-      step(0);
+      if (!prepared) { step(0); return; }
+      timer = setTimeout(() => { controller.abort(); step(0); }, 1500);
+      void prepared.then(node => {
+        if (controller.signal.aborted || id !== generation) { node?.disconnect(); return; }
+        clearTimeout(timer);
+        if (!node) { step(0); return; }
+        source = node;
+        setLang('m');
+        node.onended = () => {
+          node.disconnect();
+          if (id !== generation) return;
+          source = undefined;
+          timer = setTimeout(() => step(1), SPEECH_STYLE.m.gapMs);
+        };
+        node.start();
+      });
     }, delay * 1000);
   };
 
   return {
     speak,
     announce(announcement: Announcement, delay = 1.3, kind: AnnounceKind = 'arrive', withChime = true) {
-      if (timer) clearTimeout(timer);
-      voice.pause();
+      interrupt();
+      if (disposed || !level()) return;
       state.serial++; state.kind = kind;
       queue = [{ lang: 'm', src: announcement.m }, { lang: 'c', src: announcement.c }, { lang: 'e', src: announcement.e }];
       if (withChime) chime(audio);
       timer = setTimeout(next, delay * 1000);
     },
     /** 停止正在进行的播报（换线路、重开时用） */
-    stop() {
-      if (timer) clearTimeout(timer);
-      try { voice.pause(); word.pause(); speechSynthesis?.cancel(); } catch { /* 忽略 */ }
-      queue = []; setLang(null);
-    },
+    stop,
     say(src: string) {
+      if (disposed || !level()) return;
       word.pause(); word.src = src; applyVolume();
       void word.play().catch(() => {});
     },
     dispose() {
-      disposed = true; if (timer) clearTimeout(timer);
-      voice.pause(); word.pause(); unsubscribe(); setLang(null);
+      disposed = true; stop(); unsubscribe();
     },
   };
 }

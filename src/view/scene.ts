@@ -7,7 +7,7 @@ import { pathOf } from '../logic/path';
 import { cityOf, LINES } from '../logic/lines';
 import { CLOSE_TIME, LANE_X, OPPOSITE_X, type GameEvent, type World } from '../logic/world';
 import { createAnnouncer, doorBeep, doorChime, horn } from '../audio/announcer';
-import { arrivalsOf, nextStopsOf, WELCOME, WORD_CLIPS } from '../audio/clips';
+import { mandarinClip, arrivalsOf, nextStopsOf, WELCOME, WORD_CLIPS } from '../audio/clips';
 import { arrivalText, nextText, welcomeText } from '../audio/stationText';
 import { createTrain, CAR_LENGTH, CAR_GAP } from './train';
 import { createLine, RIGHT_WALL } from './world3d';
@@ -166,22 +166,22 @@ export function createView(engine: Engine, world: World): GameView<World, GameEv
       switch (event.type) {
         case 'welcome': {
           // 一号线有录音的欢迎词；其他线路用本线的线路名和终点站现拼
-          const l = bundle().line;
+          const l = LINES[current.line];
           if (l.id === 'line1') announcer.announce(WELCOME, 0.9, 'welcome');
-          else announcer.speak(welcomeText(l.name, l.stations[l.stations.length - 1], cityOf(l.id)), 0.9);
+          else announcer.speak(welcomeText(l.name, l.stations[l.stations.length - 1], cityOf(l.id)), 0.9, 'welcome', mandarinClip(l, 'welcome'));
           break;
         }
         case 'arrive': {
           // 停稳 → 开门“叮咚叮咚” → 三语到站播报
           later(0.5, () => doorChime(audio));
           const clip = arrivalsOf(current.line)[event.station];
-          const line = bundle().line;
+          const line = LINES[current.line];
           if (clip) announcer.announce(clip, 2.2, 'arrive', false);
           else {
             // 没有录音的线路：用浏览器语音合成念站名
-            const stations = bundle().line.stations;
+            const stations = line.stations;
             const station = stations[event.station];
-            if (station) announcer.speak(arrivalText(station, event.station === stations.length - 1, cityOf(line.id)), 2.2);
+            if (station) announcer.speak(arrivalText(station, event.station === stations.length - 1, cityOf(line.id)), 2.2, 'arrive', mandarinClip(line, 'arrive', station.zh));
           }
           break;
         }
@@ -189,12 +189,12 @@ export function createView(engine: Engine, world: World): GameView<World, GameEv
           // 关门“嘀嘀嘀” → 起步后播报“下一站”
           doorBeep(audio);
           const clip = nextStopsOf(current.line)[event.next];
-          const line = bundle().line;
+          const line = LINES[current.line];
           if (clip) announcer.announce(clip, CLOSE_TIME + 1.2, 'next');
           else {
-            const stations = bundle().line.stations;
+            const stations = line.stations;
             const station = stations[event.next];
-            if (station) announcer.speak(nextText(station, event.next === stations.length - 1, cityOf(line.id)), CLOSE_TIME + 1.2);
+            if (station) announcer.speak(nextText(station, event.next === stations.length - 1, cityOf(line.id)), CLOSE_TIME + 1.2, 'next', mandarinClip(line, 'next', station.zh));
           }
           break;
         }

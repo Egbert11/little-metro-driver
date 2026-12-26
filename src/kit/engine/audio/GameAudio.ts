@@ -41,8 +41,23 @@ export class GameAudio {
     this.volumes = { ...DEFAULT_VOLUMES, ...this.readVolumes() };
     if (typeof window === 'undefined') return;
     window.addEventListener('pointerdown', this.unlock, true);
+    window.addEventListener('touchend', this.unlock, true);
     window.addEventListener('keydown', this.unlock, true);
     document.addEventListener('visibilitychange', this.resume);
+  }
+
+  /** Decode speech on the gesture-unlocked context, bypassing music and effects. */
+  async prepareVoice(url: string, signal: AbortSignal): Promise<AudioBufferSourceNode> {
+    const ctx = this.ctx, master = this.master;
+    if (!ctx || !master) throw new Error('Audio unavailable');
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error('Voice unavailable');
+    const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    if (signal.aborted || ctx.state !== 'running') throw new Error('Audio suspended');
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(master);
+    return source;
   }
 
   /** 是否已经能出声（用户已经操作过页面）。 */
@@ -102,6 +117,7 @@ export class GameAudio {
   dispose(): void {
     this.disposed = true;
     window.removeEventListener('pointerdown', this.unlock, true);
+    window.removeEventListener('touchend', this.unlock, true);
     window.removeEventListener('keydown', this.unlock, true);
     document.removeEventListener('visibilitychange', this.resume);
     this.music?.stop(0.1);

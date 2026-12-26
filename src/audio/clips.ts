@@ -1,6 +1,12 @@
 const voice = (file: string): string => `${import.meta.env.BASE_URL}assets/voice/${file}`;
 
 /** 自动整理的语音文件。 */
+export function mandarinClip(line: { city?: string; name: string }, kind: 'welcome' | 'next' | 'arrive', station?: string) {
+  if (line.city !== 'sh' || line.name !== '4号线') return;
+  const key = kind === 'welcome' ? kind : `${kind}-${station}`;
+  return voice(`sh4-v1/${encodeURIComponent(key)}.mp3`);
+}
+
 const welcome_m = voice('welcome-m.mp3');
 const welcome_c = voice('welcome-c.mp3');
 const welcome_e = voice('welcome-e.mp3');
