@@ -1,3 +1,4 @@
+import { stationVoice } from '../audio/stationVoice';
 import * as THREE from 'three';
 import type { Engine } from '@kit/engine/core/Engine';
 import type { GameView } from '@kit/app/game';
@@ -164,38 +165,28 @@ export function createView(engine: Engine, world: World): GameView<World, GameEv
     },
     onEvent(event, current) {
       switch (event.type) {
-        case 'welcome': {
-          // 一号线有录音的欢迎词；其他线路用本线的线路名和终点站现拼
-          const l = LINES[current.line];
-          if (l.id === 'line1') announcer.announce(WELCOME, 0.9, 'welcome');
-          else announcer.speak(welcomeText(l.name, l.stations[l.stations.length - 1], cityOf(l.id)), 0.9, 'welcome', mandarinClip(l, 'welcome'));
-          break;
-        }
-        case 'arrive': {
-          // 停稳 → 开门“叮咚叮咚” → 三语到站播报
-          later(0.5, () => doorChime(audio));
-          const clip = arrivalsOf(current.line)[event.station];
-          const line = LINES[current.line];
-          if (clip) announcer.announce(clip, 2.2, 'arrive', false);
-          else {
-            // 没有录音的线路：用浏览器语音合成念站名
-            const stations = line.stations;
-            const station = stations[event.station];
-            if (station) announcer.speak(arrivalText(station, event.station === stations.length - 1, cityOf(line.id)), 2.2, 'arrive', mandarinClip(line, 'arrive', station.zh));
-          }
-          break;
-        }
+        case 'welcome':
+        case 'arrive':
         case 'depart': {
-          // 关门“嘀嘀嘀” → 起步后播报“下一站”
-          doorBeep(audio);
-          const clip = nextStopsOf(current.line)[event.next];
           const line = LINES[current.line];
-          if (clip) announcer.announce(clip, CLOSE_TIME + 1.2, 'next');
-          else {
-            const stations = line.stations;
-            const station = stations[event.next];
-            if (station) announcer.speak(nextText(station, event.next === stations.length - 1, cityOf(line.id)), CLOSE_TIME + 1.2, 'next', mandarinClip(line, 'next', station.zh));
-          }
+          const last = line.stations.length - 1;
+          const index = event.type === 'depart' ? event.next : event.type === 'arrive' ? event.station : last;
+          const station = line.stations[index];
+          const kind = event.type === 'depart' ? 'next' : event.type;
+          const delay = kind === 'welcome' ? 0.9 : kind === 'arrive' ? 2.2 : CLOSE_TIME + 1.2;
+          if (kind === 'arrive') later(0.5, () => doorChime(audio));
+          if (kind === 'next') doorBeep(audio);
+          const clip = kind === 'welcome' ? (line.id === 'line1' ? WELCOME : null)
+            : kind === 'arrive' ? arrivalsOf(line.id)[index] : nextStopsOf(line.id)[index];
+          const speak = (wait: number) => {
+            const city = cityOf(line.id);
+            const text = kind === 'welcome' ? welcomeText(line.name, station, city)
+              : kind === 'arrive' ? arrivalText(station, index === last, city) : nextText(station, index === last, city);
+            const voice = mandarinClip(line, kind, station.zh) ?? stationVoice(line, kind, station);
+            announcer.speak(text, wait, kind, voice);
+          };
+          if (clip) announcer.announce(clip, delay, kind, kind !== 'arrive', () => speak(0));
+          else speak(delay);
           break;
         }
         case 'horn': horn(audio); break;

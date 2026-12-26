@@ -1,3 +1,4 @@
+import { extractSpeech, type StationVoice } from './stationVoice';
 import type { GameAudio } from '@kit/engine/audio/GameAudio';
 import { pianoTone, tone } from '@kit/engine/audio/synth';
 import type { Announcement } from './clips';
@@ -75,10 +76,12 @@ export function createAnnouncer(audio: GameAudio) {
   const level = () => (audio.volumes.muted ? 0 : Math.min(1, audio.volumes.master * 1.2));
   const applyVolume = () => { voice.volume = level(); word.volume = level() * 0.9; };
   let generation = 0;
+  let mediaFallback: (() => void) | undefined;
   let request: AbortController | undefined;
   let source: AudioBufferSourceNode | undefined;
   const interrupt = () => {
     generation++;
+    mediaFallback = undefined;
     clearTimeout(timer);
     request?.abort();
     request = undefined;
@@ -113,84 +116,119 @@ export function createAnnouncer(audio: GameAudio) {
       advanced = true;
       timer = setTimeout(next, 350);
     };
-    voice.onended = voice.onerror = advance;
-    voice.play().catch(advance);
+    const failed = () => {
+      if (advanced || id !== generation) return;
+      if (item.lang === 'm' && mediaFallback) mediaFallback();
+      else advance();
+    };
+    voice.onended = advance;
+    voice.onerror = failed;
+    voice.play().catch(failed);
   };
 
-  const speak = (texts: Record<Lang, string>, delay: number, kind: AnnounceKind, mandarin?: string) => {
+  let cached: { url: string; data: ArrayBuffer } | undefined;
+  const loadPack = async (spec: StationVoice, signal: AbortSignal) => {
+    if (cached?.url !== spec.url) {
+      const response = await fetch(spec.url, { signal });
+      if (!response.ok) throw new Error('Voice pack unavailable');
+      const data = await response.arrayBuffer();
+      if (signal.aborted) throw new Error('Cancelled');
+      cached = { url: spec.url, data };
+    }
+    return extractSpeech(cached.data, spec.keys);
+  };
+
+  const speak = (texts: Record<Lang, string>, delay: number, kind: AnnounceKind, local?: string | StationVoice) => {
     interrupt();
     if (disposed || !level()) return;
     const id = generation;
     state.serial++;
     state.kind = kind;
-    // Fetch during the door sounds. Failed or slow requests fall back to TTS.
+    // Prepare during door sounds, so denied or stalled Web Speech can switch immediately.
     const controller = request = new AbortController();
-    const prepared = mandarin ? audio.prepareVoice(mandarin, controller.signal).catch(() => null) : null;
-    const candidates: { lang: Lang; code: string; text: string }[] = [
-      { lang: 'm', code: 'zh-CN', text: texts.m },
-      { lang: 'c', code: 'zh-HK', text: texts.c },
-      { lang: 'e', code: 'en-US', text: texts.e },
-    ];
-    const langs = candidates.filter(item => item.text.trim().length > 0);
-    setLang(null);
-    timer = setTimeout(() => {
-      const step = (index: number) => {
-        if (id !== generation) return;
-        if (index >= langs.length || typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
-          state.kind = null;
-          setLang(null);
-          return;
-        }
-        const item = langs[index];
-        const utterance = new SpeechSynthesisUtterance(item.text);
-        utterance.lang = item.code;
-        utterance.volume = level();
-        const style = SPEECH_STYLE[item.lang];
-        utterance.rate = style.rate;
-        utterance.pitch = style.pitch;
-        try {
-          const voices = speechSynthesis.getVoices?.() ?? [];
-          const match = voices.find(v => v.lang === item.code) ?? voices.find(v => v.lang?.startsWith(item.code.slice(0, 2)));
-          if (match) utterance.voice = match;
-        } catch { /* 没有语音列表时用默认声音 */ }
-        let advanced = false;
-        const go = () => {
-          if (advanced || id !== generation) return;
-          advanced = true;
-          if (timer) clearTimeout(timer);
-          timer = setTimeout(() => step(index + 1), style.gapMs);
-        };
-        utterance.onend = go;
-        utterance.onerror = go;
-        setLang(item.lang);
-        // 兜底：某些环境（无语音包、被静音）不会触发 onend，最多等 8 秒就念下一句
-        timer = setTimeout(go, 8000);
-        try { speechSynthesis.speak(utterance); } catch { go(); }
-      };
-      if (!prepared) { step(0); return; }
-      timer = setTimeout(() => { controller.abort(); step(0); }, 1500);
+    const input = typeof local === 'object' ? () => loadPack(local, controller.signal) : local;
+    const prepared = input ? audio.prepareVoice(input, controller.signal).catch(() => null) : null;
+    const primary = typeof local === 'object' ? local.lang : 'm';
+    const codes = { m: 'zh-CN', c: 'zh-HK', e: 'en-US' };
+    const langs = (['m', 'c', 'e'] as const).filter(lang => texts[lang].trim());
+    let triedLocal = false;
+    const finish = () => { state.kind = null; setLang(null); };
+    const playLocal = (failed: () => void) => {
+      if (!prepared || triedLocal) { failed(); return; }
+      triedLocal = true;
+      timer = setTimeout(() => { controller.abort(); failed(); }, 1800);
       void prepared.then(node => {
         if (controller.signal.aborted || id !== generation) { node?.disconnect(); return; }
         clearTimeout(timer);
-        if (!node) { step(0); return; }
+        if (!node) { failed(); return; }
         source = node;
-        setLang('m');
+        setLang(primary);
         node.onended = () => {
           node.disconnect();
           if (id !== generation) return;
           source = undefined;
-          timer = setTimeout(() => step(1), SPEECH_STYLE.m.gapMs);
+          timer = setTimeout(() => step(langs.indexOf(primary) + 1), SPEECH_STYLE[primary].gapMs);
         };
         node.start();
       });
+    };
+    const step = (index: number) => {
+      if (id !== generation) return;
+      if (index >= langs.length) { finish(); return; }
+      if (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined') {
+        playLocal(finish);
+        return;
+      }
+      const lang = langs[index];
+      const code = codes[lang];
+      const style = SPEECH_STYLE[lang];
+      const advance = () => { timer = setTimeout(() => step(index + 1), style.gapMs); };
+      let done = false;
+      const complete = (error: boolean, cancel = false) => {
+        if (id !== generation || done) return;
+        done = true;
+        clearTimeout(timer);
+        if (cancel) speechSynthesis.cancel();
+        if (error && index === 0) playLocal(advance);
+        else advance();
+      };
+      try {
+        const voices = speechSynthesis.getVoices?.() ?? [];
+        const voice = voices.find(v => v.lang === code) ?? voices.find(v => v.lang.startsWith(code.slice(0, 2)));
+        if (!voice && index === 0 && prepared && !triedLocal) {
+          playLocal(() => step(index));
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(texts[lang]);
+        utterance.lang = code;
+        utterance.volume = level();
+        utterance.rate = style.rate;
+        utterance.pitch = style.pitch;
+        if (voice) utterance.voice = voice;
+        utterance.onstart = () => {
+          if (id !== generation || done) return;
+          clearTimeout(timer);
+          timer = setTimeout(() => complete(false, true), 12000);
+        };
+        utterance.onend = () => complete(false);
+        utterance.onerror = () => complete(true);
+        setLang(lang);
+        timer = setTimeout(() => complete(true, true), 1800);
+        speechSynthesis.speak(utterance);
+      } catch { complete(true); }
+    };
+    timer = setTimeout(() => {
+      if (typeof local === 'string' || local?.preferred) playLocal(() => step(0));
+      else step(0);
     }, delay * 1000);
   };
 
   return {
     speak,
-    announce(announcement: Announcement, delay = 1.3, kind: AnnounceKind = 'arrive', withChime = true) {
+    announce(announcement: Announcement, delay = 1.3, kind: AnnounceKind = 'arrive', withChime = true, fallback?: () => void) {
       interrupt();
       if (disposed || !level()) return;
+      mediaFallback = fallback;
       state.serial++; state.kind = kind;
       queue = [{ lang: 'm', src: announcement.m }, { lang: 'c', src: announcement.c }, { lang: 'e', src: announcement.e }];
       if (withChime) chime(audio);

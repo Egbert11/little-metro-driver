@@ -47,12 +47,24 @@ export class GameAudio {
   }
 
   /** Decode speech on the gesture-unlocked context, bypassing music and effects. */
-  async prepareVoice(url: string, signal: AbortSignal): Promise<AudioBufferSourceNode> {
+  async prepareVoice(input: string | (() => Promise<ArrayBuffer[]>), signal: AbortSignal): Promise<AudioBufferSourceNode> {
     const ctx = this.ctx, master = this.master;
     if (!ctx || !master) throw new Error('Audio unavailable');
-    const response = await fetch(url, { signal });
-    if (!response.ok) throw new Error('Voice unavailable');
-    const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    let parts: ArrayBuffer[];
+    if (typeof input === 'string') {
+      const response = await fetch(input, { signal });
+      if (!response.ok) throw new Error('Voice unavailable');
+      parts = [await response.arrayBuffer()];
+    } else parts = await input();
+    const clips = await Promise.all(parts.map(part => ctx.decodeAudioData(part)));
+    const buffer = clips.length === 1 ? clips[0] : ctx.createBuffer(1, clips.reduce((n, c) => n + c.length, 0), ctx.sampleRate);
+    if (clips.length > 1) {
+      let offset = 0;
+      for (const clip of clips) {
+        buffer.copyToChannel(clip.getChannelData(0), 0, offset);
+        offset += clip.length;
+      }
+    }
     if (signal.aborted || ctx.state !== 'running') throw new Error('Audio suspended');
     const source = ctx.createBufferSource();
     source.buffer = buffer;

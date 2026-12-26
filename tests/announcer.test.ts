@@ -62,3 +62,30 @@ test('late TTS cancellation cannot clear the next line timer, missing clip uses 
   expect(speak.mock.calls[1][0].lang).toBe('zh-CN');
   player.dispose();
 });
+
+test('a device voice that never starts falls back once and a late error does not replay', async () => {
+  const { player, node } = setup();
+  const synthesis = { getVoices: () => [{ lang: 'zh-CN' }], speak: vi.fn(), cancel: vi.fn() };
+  vi.stubGlobal('speechSynthesis', synthesis);
+  vi.stubGlobal('SpeechSynthesisUtterance', class {});
+  player.speak(texts, 0, 'next', { url: 'pack.bin', keys: ['next', '@虹桥路'], lang: 'm', preferred: false });
+  await vi.advanceTimersByTimeAsync(1801);
+  expect(node.start).toHaveBeenCalledOnce();
+  synthesis.speak.mock.calls[0][0].onerror();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(synthesis.speak).toHaveBeenCalledOnce();
+  player.dispose();
+});
+
+test('a pending voice pack cannot play after changing line', async () => {
+  const { player, audio, node } = setup();
+  let resolve!: (value: typeof node) => void;
+  audio.prepareVoice.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+  player.speak(texts, 0, 'next', { url: 'pack.bin', keys: ['next', '@虹桥路'], lang: 'm', preferred: false });
+  await vi.advanceTimersByTimeAsync(1);
+  player.stop();
+  resolve(node);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(node.start).not.toHaveBeenCalled();
+  player.dispose();
+});

@@ -9,7 +9,7 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -35,7 +35,7 @@ jobs:
         run: npm run build
 
       - name: Deploy dist to cloud server via SSH
-        timeout-minutes: 22
+        timeout-minutes: 40
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_PORT: ${{ secrets.SERVER_PORT }}
@@ -64,7 +64,10 @@ jobs:
           ssh-keygen -l -f ~/.ssh/id_deploy
           ssh-keyscan -T 15 -p "$SSH_PORT" -H "$SERVER_HOST" >> ~/.ssh/known_hosts || true
 
-          VOICE_HASH=$(find dist/assets/voice -type f -printf '%f %s\n' | LC_ALL=C sort | sha256sum | awk '{print $1}')
+          # Compare content, including the relative path, so packs can be updated independently.
+          export LC_ALL=C
+          (cd dist && find assets/voice -type f -exec sha256sum {} + | sort) > /tmp/local-voice
+          VOICE_HASH=$(sha256sum /tmp/local-voice | cut -d' ' -f1)
           REMOTE_HASH=$(ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" "cat '$SERVER_DEPLOY_PATH/.voice-hash' 2>/dev/null || true")
           echo "Local voice hash:  $VOICE_HASH"
           echo "Remote voice hash: ${REMOTE_HASH:-<none>}"
@@ -84,19 +87,24 @@ jobs:
               "set -euo pipefail; mkdir -p '$SERVER_DEPLOY_PATH'; find '$SERVER_DEPLOY_PATH' -mindepth 1 -maxdepth 1 ! -name 'assets' ! -name '.voice-hash' -exec rm -rf {} +; if [ -d '$SERVER_DEPLOY_PATH/assets' ]; then find '$SERVER_DEPLOY_PATH/assets' -mindepth 1 -maxdepth 1 ! -name 'voice' -exec rm -rf {} +; fi; tar -xzf '$REMOTE_APP' -C '$SERVER_DEPLOY_PATH'; rm -f '$REMOTE_APP'"
             echo "Voice assets unchanged on server; skipped re-upload."
           else
-            echo "Voice assets changed or missing; packing and uploading 5M chunks..."
-            tar -cf /tmp/voice.tar -C dist assets/voice
+            echo "Packing only new or changed speech files..."
+            ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" \
+              "if [ -d '$SERVER_DEPLOY_PATH/assets/voice' ]; then cd '$SERVER_DEPLOY_PATH' && find assets/voice -type f -exec sha256sum {} +; fi" | sort > /tmp/remote-voice
+            comm -23 /tmp/local-voice /tmp/remote-voice | cut -c67- > /tmp/voice-paths
+            wc -l /tmp/voice-paths
+            tar --mtime=@0 --owner=0 --group=0 -cf /tmp/voice.tar -C dist --verbatim-files-from -T /tmp/voice-paths
+            ARCHIVE_HASH=$(sha256sum /tmp/voice.tar | cut -d' ' -f1)
             ls -lh /tmp/voice.tar
             rm -rf /tmp/voice-parts && mkdir -p /tmp/voice-parts
-            split -b 5M -d -a 3 /tmp/voice.tar /tmp/voice-parts/part.
+            split -b 2M -d -a 3 /tmp/voice.tar /tmp/voice-parts/part.
             rm -f /tmp/voice.tar
 
-            REMOTE_VOICE_DIR="/tmp/lmd-voice-stage/${VOICE_HASH}"
+            REMOTE_VOICE_DIR="/tmp/lmd-voice-stage/${ARCHIVE_HASH}"
             ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" \
               "rm -rf /tmp/lmd-voice-[0-9]* && mkdir -p '$REMOTE_VOICE_DIR'"
 
             export SSH_PORT SERVER_USER SERVER_HOST REMOTE_VOICE_DIR
-            printf '%s\n' /tmp/voice-parts/part.* | xargs -n 1 -P 4 -I {} bash -c '
+            printf '%s\n' /tmp/voice-parts/part.* | xargs -P 6 -I {} bash -c '
               set -euo pipefail
               f="$1"
               name=$(basename "$f")
@@ -106,7 +114,10 @@ jobs:
               if [ "$remote_size" = "$size" ]; then
                 echo "Cached $name ($size bytes)"
               else
-                scp -P "$SSH_PORT" -i ~/.ssh/id_deploy "${opts[@]}" "$f" "$SERVER_USER@$SERVER_HOST:$REMOTE_VOICE_DIR/${name}.tmp"
+                for attempt in 1 2 3; do
+                  if timeout 240 scp -P "$SSH_PORT" -i ~/.ssh/id_deploy "${opts[@]}" "$f" "$SERVER_USER@$SERVER_HOST:$REMOTE_VOICE_DIR/${name}.tmp"; then break; fi
+                  if [ "$attempt" = 3 ]; then exit 1; fi
+                done
                 ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${opts[@]}" "$SERVER_USER@$SERVER_HOST" "mv \"$REMOTE_VOICE_DIR/${name}.tmp\" \"$REMOTE_VOICE_DIR/$name\""
                 echo "Uploaded $name ($size bytes)"
               fi
@@ -115,7 +126,15 @@ jobs:
 
             echo "Extracting app and voice archives on server..."
             ssh -p "$SSH_PORT" -i ~/.ssh/id_deploy "${SSH_OPTS[@]}" "$SERVER_USER@$SERVER_HOST" \
-              "set -euo pipefail; mkdir -p '$SERVER_DEPLOY_PATH'; find '$SERVER_DEPLOY_PATH' -mindepth 1 -maxdepth 1 -exec rm -rf {} +; tar -xzf '$REMOTE_APP' -C '$SERVER_DEPLOY_PATH'; cat '$REMOTE_VOICE_DIR'/part.* | tar -xf - -C '$SERVER_DEPLOY_PATH'; printf '%s\n' '$VOICE_HASH' > '$SERVER_DEPLOY_PATH/.voice-hash'; rm -rf '$REMOTE_APP' /tmp/lmd-voice-stage"
+              "set -euo pipefail
+               cat '$REMOTE_VOICE_DIR'/part.* | sha256sum | grep -q '^$ARCHIVE_HASH '
+               mkdir -p '$SERVER_DEPLOY_PATH'
+               cat '$REMOTE_VOICE_DIR'/part.* | tar -xf - -C '$SERVER_DEPLOY_PATH'
+               find '$SERVER_DEPLOY_PATH' -mindepth 1 -maxdepth 1 ! -name assets -exec rm -rf {} +
+               find '$SERVER_DEPLOY_PATH/assets' -mindepth 1 -maxdepth 1 ! -name voice -exec rm -rf {} +
+               tar -xzf '$REMOTE_APP' -C '$SERVER_DEPLOY_PATH'
+               printf '%s\n' '$VOICE_HASH' > '$SERVER_DEPLOY_PATH/.voice-hash'
+               rm -rf '$REMOTE_APP' '$REMOTE_VOICE_DIR'"
           fi
 
           echo "Deployment finished."

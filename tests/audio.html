@@ -1,0 +1,71 @@
+﻿<!doctype html>
+<meta charset="utf-8">
+<title>Station voice audit</title>
+<pre id="status"></pre>
+<script type="module">
+import { LINE_IDS, LINES, CITY_NAMES, cityOf } from '../src/logic/lines';
+import { arrivalsOf, nextStopsOf, mandarinClip, WELCOME } from '../src/audio/clips';
+import { extractSpeech, stationVoice } from '../src/audio/stationVoice';
+
+const status = document.querySelector('#status');
+const report = [];
+const sampleRate = 16000;
+const decoder = new OfflineAudioContext(1, 1, sampleRate);
+async function load(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(url + ' ' + response.status);
+  return response.arrayBuffer();
+}
+async function audit(id) {
+  const line = LINES[id];
+  const pack = await load(stationVoice(line, 'welcome', line.stations.at(-1)).url);
+  const cache = new Map();
+  const clips = [];
+  async function add(key, bytes) {
+    if (!cache.has(key)) cache.set(key, decoder.decodeAudioData(await bytes()));
+    clips.push([key, await cache.get(key)]);
+  }
+  async function event(kind, index, recorded) {
+    const station = line.stations[index];
+    const spec = stationVoice(line, kind, station);
+    for (const key of spec.keys) await add(key, () => extractSpeech(pack, [key])[0]);
+    const mp3 = mandarinClip(line, kind, station.zh);
+    if (mp3) await add(mp3, () => load(mp3));
+    if (recorded) for (const url of Object.values(recorded)) await add(url, () => load(url));
+  }
+  await event('welcome', line.stations.length - 1, id === 'line1' && WELCOME);
+  for (let i = 1; i < line.stations.length; i++) {
+    await event('next', i, nextStopsOf(id)[i]);
+    await event('arrive', i, arrivalsOf(id)[i]);
+  }
+  // No ambience, chimes or music. Each fragment has an independent output window.
+  const frames = clips.reduce((n, [, c]) => n + c.length, 0);
+  const context = new OfflineAudioContext(1, frames, sampleRate);
+  let offset = 0;
+  for (const [, buffer] of clips) {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.start(offset / sampleRate);
+    offset += buffer.length;
+  }
+  const output = (await context.startRendering()).getChannelData(0);
+  offset = 0;
+  let minRms = Infinity;
+  for (const [key, buffer] of clips) {
+    let energy = 0;
+    for (let i = 0; i < buffer.length; i++) energy += output[offset++] ** 2;
+    const rms = Math.sqrt(energy / buffer.length);
+    if (!(rms > 0.001 && buffer.duration > 0.1)) throw Error(key + ' RMS ' + rms);
+    minRms = Math.min(minRms, rms);
+  }
+  return { id, city: CITY_NAMES[cityOf(id)], stations: line.stations.length, clips: clips.length, minRms };
+}
+for (const id of LINE_IDS) {
+  try { report.push(await audit(id)); }
+  catch (error) { report.push({ id, error: String(error) }); }
+  status.textContent = report.length + '/' + LINE_IDS.length + ' ' + id;
+}
+status.textContent = JSON.stringify(report, null, 2);
+status.dataset.done = 'true';
+</script>

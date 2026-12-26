@@ -44,3 +44,12 @@ npm run build
 ### 资源声明
 
 列车基础 3D 模型来自 Polyfork [City Tram](https://polyfork.dev/asset/city-tram-0d092d)（见 `public/assets/assets.json`）。
+
+### 语音资源与回归检查
+
+上海 4、5 号线的普通话完整句使用 MeloTTS Chinese 离线合成。其他未录制报站优先使用 Web Speech；语音接口缺失、没有对应语音、播放报错或启动超时会改用随游戏发布的语音。广州既有录音在普通话音轨播放失败时也转入该流程。
+
+- `public/assets/voice/stops-v1/<线路 ID>.bin` 按需读取，每个文件首行是 UTF-8 JSON 索引，换行后是独立 MP3。每项保存相对于音频区的字节偏移及长度。普通线路的提示语使用 welcome、next、arrive，站名键是 @ 加站表名称。上海 5 号线两支使用动作加 @ 加站名的整句。
+- 通用备用音频用 eSpeak NG 离线合成（cmn、en-us，语速 153），并使用 LAME 编码为 32 kbps 单声道 MP3。内地按中文站名，海外以及当前仅提供拉丁转写名称的港台按英文站名。备用音频仅覆盖核心报站内容，发音受原始转写和合成器影响。
+- `npm test` 检查现有每条可玩线路的站序、发车与到站事件、录音和索引。新增、改名或调整线路时同步更新音频，并更新变化资源的缓存路径。
+- `npm run dev` 后打开 `/tests/audio.html`，等待输出逐线 JSON。该页从真实资源解码并用 OfflineAudioContext 单独渲染语音，检查每段时长和均方根振幅。它不会从扬声器出声，也不能判断读音是否正确。
